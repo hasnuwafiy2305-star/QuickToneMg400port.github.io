@@ -28,12 +28,16 @@ section,header{background:var(--panel);border:1px solid var(--line);border-radiu
 .scenes button{min-height:60px;font-size:20px;font-weight:800}
 .scenes button.active{background:var(--accent);border-color:var(--accent);color:#14100a;box-shadow:0 0 16px #ff8a1f66}
 #chain{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
-.block{flex:0 0 76px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-top:4px solid var(--c);padding:4px}
+.block{flex:0 0 76px;height:118px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-top:4px solid var(--c);padding:4px}
 .block b{font-size:15px}
 .block small{font-size:9px;line-height:1.2;color:var(--dim);max-height:22px;overflow:hidden}
 .block span{font-size:11px}
 .block.selected{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel2));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
 .block.off{opacity:.45}
+.block i{display:block;width:52px;height:33px;flex:none}
+#art{height:130px;margin-bottom:8px;border-radius:10px;background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--c) 22%,#0a0b0d),#0a0b0d 70%);padding:8px}
+#art svg,.block i svg{display:block;width:100%;height:100%}
+#art.off{filter:grayscale(.8);opacity:.55}
 .param{display:grid;grid-template-columns:92px 1fr 68px;gap:8px;align-items:center;min-height:46px;overflow-wrap:anywhere}
 .param input{width:100%;accent-color:var(--c,var(--accent));height:32px}
 .param output{font:12px ui-monospace,monospace;text-align:right}
@@ -80,6 +84,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
     <b class="grow" id="blockTitle"></b>
     <button id="toggleBtn">On / Off</button>
   </div>
+  <div id="art"></div>
   <select id="model" aria-label="Model"></select>
   <div class="dim" id="ref" style="margin:6px 0"></div>
   <div id="params"></div>
@@ -145,6 +150,9 @@ const NUX_PROTOCOL = {
     RVB: {label:"RVB",name:"Reverb",      color:"#2fe0c0", id:8,  cc:62, size:4,  alt:"DLY"},
     PL:  {label:"PL", name:"Pedal",       color:"#ff6fb5", id:10, cc:74, size:4}
   },
+  // Settings whose meaning or range is not established. No slider: moving
+  // TOUCH WAH's P4 glitched a real pedal. They stay at the model's default.
+  hidden: (model, param) => /^P\d$/.test(param) || (model === "HARMONY" && /^(KEY|SCALE)$/.test(param)),
   altSkip: { CMP:["TOUCH WAH"] },   // missing from that slot's alternate list
   defaultOrder: ["GATE","CMP","EFX","AMP","IR","EQ","MOD","DLY","RVB","PL"]
 };
@@ -266,7 +274,7 @@ function invalidate() {            // forget everything we knew about the sound
 }
 async function readPatch() {
   if (!state.output) return log("err", "Connect the pedal first.");
-  if (state.busy) return;
+  if (state.busy) return syncSoon();
   const gen = generation, chunks = [], S = P.sysex;
   state.busy = true; render();
   for (let ch = 0; ch < 3; ch++) {
@@ -370,7 +378,12 @@ function onMidi(e) {
   const sc = current();
   if (!sc) return;
   for (const [slot, b] of Object.entries(B)) {
-    if (cc === b.id && slot !== "PL") { sc[slot].type = val; return render(); }
+    if (cc === b.id && slot !== "PL") {
+      // a value we didn't set means it changed on the pedal (on/off alone needs no re-read)
+      const old = sc[slot].type, changed = old === null || (old & ~P.bypassOffset) !== (val & ~P.bypassOffset);
+      sc[slot].type = val; if (changed) syncSoon();
+      return render();
+    }
     if (cc >= b.cc && cc < b.cc + b.size) { sc[slot].v[cc - b.cc] = val; return render(); }
   }
 }
@@ -402,6 +415,73 @@ function bindPorts() {
   }
 }
 
+/* ---------- artwork (original generic drawings; display only, no MIDI here) ---------- */
+function art(slot, kind, name, num = 0, color = "#888") {
+  const svg = body => `<svg viewBox="0 0 160 100" aria-hidden="true">${body}</svg>`;
+  const R = (x,y,w,h,f,r=4,extra="") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${extra}/>`;
+  const C = (x,y,r,f,extra="") => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${extra}/>`;
+  const L = (d,c,w=3) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const T = (t,y,f="#fff",s=10) => `<text x="80" y="${y}" text-anchor="middle" font-size="${s}" font-weight="700" font-family="system-ui,sans-serif" fill="${f}">${t}</text>`;
+  const knob = (x,y,r=6) => C(x,y,r,"#e9e4d8") + L(`M${x} ${y}l-${r*.5} -${r*.7}`,"#222",1.8);
+  if (slot === "PL")
+    return svg(R(20,74,120,14,"#2a2e36") + `<path d="M28 68L126 28l10 14L40 80Z" fill="${color}"/>` + L("M46 68l68-28M52 73l68-28","#0006",4) + C(34,76,6,"#888"));
+  if (!name) return svg(R(30,20,100,60,"none",8,'stroke="#555" stroke-dasharray="6 5"') + T("?",60,"#777",28));
+  if (name.startsWith("NAM "))     // every NAM capture shares one design
+    return svg(R(12,14,136,72,"#181b22",10,'stroke="#8f7cff" stroke-width="3"') +
+      L("M28 50h10l6-18 9 34 9-42 9 50 9-38 9 26 8-18 7 6h28","#8f7cff") + T("NAM CAPTURE",80,"#cfc6ff"));
+
+  if (kind === "AMP") {
+    const bass = name === "MLD", ac = name === "STAGEMAN";
+    const clean = /JAZZ|DELUXE|TWIN|TWEEDY|BASS MATE|VIB KING|SUPER RVB|L STAR/.test(name);
+    const vintage = /HIWIRE|CLASS|MATCH|BRIT BLUES|PLEXI|BUDDA|MR\.Z|1987X|FIREMAN/.test(name);
+    const [shell, panel, cloth] = bass ? ["#20303f","#9fc4e8","#111a22"] : ac ? ["#6b4527","#e8d3a8","#8c6a45"]
+      : clean ? ["#2f4d52","#d9e4e2","#8fa7a8"] : vintage ? ["#1d1b19","#d8ad4a","#5b4b36"] : ["#171719","#b8393b","#2c2c31"];
+    let mesh = ""; for (let x = 26; x < 140; x += 8) mesh += L(`M${x} 56v24`,"#0005",2);
+    return svg(L("M58 14q22-12 44 0","#666",5) + R(10,14,140,74,shell,8) + R(18,22,124,26,panel,3) +
+      [34,56,78,100,122].map(x => knob(x,35)).join("") + R(18,53,124,29,cloth,3) + mesh +
+      R(42,60,76,15,"#000b",3) + T(name,71,"#fff",9) + R(22,88,14,6,"#444",2) + R(124,88,14,6,"#444",2) +
+      (name.startsWith("I ") ? C(138,20,7,"#35d07f") : ""));
+  }
+  if (kind === "IR") {
+    if (/^[GM]-/.test(name))       // acoustic body
+      return svg(`<path d="M80 8c22 0 27 18 19 32 21 9 24 52-19 52s-40-43-19-52c-8-14-3-32 19-32Z" fill="#b9793f"/>` + C(80,48,11,"#2b1a0d") + R(64,70,32,6,"#2b1a0d",2));
+    const count = /810/.test(name) ? 8 : /410|412/.test(name) ? 4 : /212/.test(name) ? 2 : 1;
+    const cols = count === 8 ? 4 : count === 1 ? 1 : 2, rows = count === 8 || count === 4 ? 2 : 1;
+    const w = count === 1 ? 72 : count === 8 ? 140 : count === 4 ? 92 : 128, x0 = 80 - w/2;
+    const r = Math.min(w/cols, 80/rows)/2 - 4;
+    let cones = "";
+    for (let i = 0; i < count; i++) {
+      const x = x0 + (i % cols + .5) * w/cols, y = 8 + (Math.floor(i/cols) + .5) * 80/rows;
+      cones += C(x,y,r,"#0b0c0e",'stroke="#777" stroke-width="2"') + C(x,y,r*.62,"#25272d") + C(x,y,r*.25,"#555");
+    }
+    return svg(R(x0-6,4,w+12,88,"#2a231d",6,`stroke="${color}" stroke-width="3"`) + cones);
+  }
+  if (kind === "EQ") {
+    const n = name === "6-EQ" ? 6 : 10;
+    let s = R(12,12,136,76,"#23282f",6,`stroke="${color}" stroke-width="3"`);
+    for (let i = 0; i < n; i++) { const x = 26 + i * 108/(n-1); s += L(`M${x} 22v46`,"#0a0b0d",4) + R(x-5,[38,30,46,26,40][i%5],10,7,color,2); }
+    return svg(s + T(name,82));
+  }
+  // stompboxes: colour follows the category, shifted slightly per model
+  const glyph = /FUZZ|MUF/.test(name) ? "M54 62v-14h10v14h10v-14h10v14h10v-14h10v14"
+    : /WAH/.test(name) ? "M54 64c18 0 14-20 26-20s8 20 26 20"
+    : /COMP/.test(name) ? "M56 46l14 9-14 9M104 46l-14 9 14 9"
+    : kind === "GATE" ? "M54 64h18V46h16v18h18"
+    : kind === "DLY" ? "M56 44v22M72 49v12M88 52v6M103 54v2"
+    : kind === "RVB" ? "M66 47q8 8 0 16M78 43q14 12 0 24M90 39q20 16 0 32"
+    : kind === "MOD" ? "M52 55q7-16 14 0t14 0 14 0 14 0"
+    : "M54 62l10-14 10 14 10-14 10 14 10-14";
+  return svg(`<g style="filter:hue-rotate(${(num*17) % 60 - 30}deg)">` + R(42,4,76,92,color,9) + "</g>" +
+    knob(58,18,7) + knob(80,18,7) + knob(102,18,7) + R(50,33,60,44,"#0009",5) + L(glyph,"#fff") + C(80,86,6,"#d5d8de",'stroke="#555" stroke-width="2"'));
+}
+const drawn = new WeakMap();
+function paint(el, slot, t) {       // redraw only when the model changes
+  const key = slot + "|" + (t ? t.kind + t.num : "");
+  if (drawn.get(el) === key) return;
+  drawn.set(el, key);
+  el.innerHTML = art(slot, t?.kind || slot, t?.model?.[0], t?.num, B[t?.kind || slot].color);
+}
+
 /* ---------- UI ---------- */
 function fillModels(slot) {
   const sel = $("model");
@@ -423,7 +503,8 @@ function fillModels(slot) {
 
 let rowsKey = "";
 function renderParams(slot, blk) {
-  const list = blk ? paramsOf(slot, blk.type) : [];
+  const modelName = blk && blk.type !== null && slot !== "PL" ? decodeType(slot, blk.type).model?.[0] : "";
+  const list = blk ? paramsOf(slot, blk.type).filter(p => !P.hidden(modelName, p[0])) : [];
   const key = slot + "|" + list.map(p => p[0] + p[3]).join(",");
   if (key !== rowsKey) {                    // rebuild only when the set of sliders changes
     rowsKey = key; $("params").innerHTML = "";
@@ -464,13 +545,16 @@ function render() {
       $("chain").insertBefore(el, $("chain").children[state.order.indexOf(slot)]);
     el.classList.toggle("selected", slot === state.sel);
     el.classList.toggle("off", !!t && !t.on);
-    el.children[1].textContent = t?.model?.[0] || B[slot].name;
-    el.children[2].textContent = slot === "PL" ? "VOL" : !t ? "–" : t.on ? "● ON" : "○ OFF";
+    paint(el.children[1], slot, t);
+    el.children[2].textContent = t?.model?.[0] || B[slot].name;
+    el.children[3].textContent = slot === "PL" ? "VOL" : !t ? "–" : t.on ? "● ON" : "○ OFF";
   });
 
   const slot = state.sel, blk = sc[slot], t = blk.type === null ? null : decodeType(slot, blk.type);
   $("editor").style.setProperty("--c", B[slot].color);
   $("blockTitle").textContent = `${B[slot].label} · ${B[slot].name}`;
+  paint($("art"), slot, t);
+  $("art").classList.toggle("off", !!t && !t.on);
   fillModels(slot);
   if (document.activeElement !== $("model") || !editable()) $("model").value = t?.model ? `${t.kind}:${t.num}` : "";
   $("model").disabled = slot === "PL" || !editable();
@@ -492,7 +576,7 @@ function init() {
   for (const slot of P.defaultOrder) {
     const el = document.createElement("button");
     el.className = "block"; el.id = "block-" + slot; el.style.setProperty("--c", B[slot].color);
-    el.innerHTML = `<b>${B[slot].label}</b><small></small><span></span>`;
+    el.innerHTML = `<b>${B[slot].label}</b><i></i><small></small><span></span>`;
     el.onclick = () => { if (state.sel === slot) return toggle(slot); state.sel = slot; render(); };
     $("chain").append(el);
   }
