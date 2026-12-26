@@ -35,75 +35,119 @@ section,header{background:var(--panel);border:1px solid var(--line);border-radiu
 .block.selected{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel2));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
 .block.off{opacity:.45}
 .block i{display:block;width:52px;height:33px;flex:none}
-#art{height:130px;margin-bottom:8px;border-radius:10px;background:radial-gradient(ellipse at 50% 100%,color-mix(in srgb,var(--c) 22%,#0a0b0d),#0a0b0d 70%);padding:8px}
-#art svg,.block i svg{display:block;width:100%;height:100%}
-#art.off{filter:grayscale(.8);opacity:.55}
-.param{display:grid;grid-template-columns:92px 1fr 68px;gap:8px;align-items:center;min-height:46px;overflow-wrap:anywhere}
-.param input{width:100%;accent-color:var(--c,var(--accent));height:32px}
-.param output{font:12px ui-monospace,monospace;text-align:right}
+.block i svg{display:block;width:100%;height:100%}
 #hint{color:var(--accent);font-size:12px;margin-top:6px}
 summary{cursor:pointer;font-weight:700;min-height:32px}
 #log{background:#050607;border:1px solid var(--line);border-radius:8px;height:240px;overflow:auto;padding:8px;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:8px 0}
 #log .out{color:#ffb566}#log .in{color:#6ee7a8}#log .info{color:var(--dim)}#log .err{color:var(--bad)}
+
+nav{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);margin-bottom:10px;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--dim);font-weight:700}
+nav button.on{color:var(--accent);border-bottom-color:var(--accent)}
+nav button.alert::after{content:" ●";color:var(--bad)}
+.page[hidden]{display:none}
+.sync{justify-content:space-between;margin:8px 0}
+.sync button{min-height:34px;padding:4px 12px}
+.switch{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.switch input{appearance:none;width:42px;height:24px;border-radius:12px;background:#3a3f4a;position:relative;cursor:pointer;flex:none}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.switch input:checked{background:var(--accent)}.switch input:checked::after{left:21px}
+.switch input:disabled{opacity:.4}
+.scenes{margin-top:0}
+.scenes button{min-height:46px;border-radius:23px;background:transparent;border:2px solid var(--line);font-size:17px}
+#chain{gap:14px;padding:2px 2px 8px}
+#chain .block{position:relative}
+#chain .block+.block::before{content:"";position:absolute;right:100%;top:50%;width:14px;border-top:2px dashed #5a616e}
+#model{margin-bottom:10px}
+#plate{margin:0 auto;border-radius:14px;padding:10px 8px 12px;border:2px solid var(--c);background:linear-gradient(#2b2f37,#171a1f);max-width:100%}
+.head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+#art{width:72px;height:45px;flex:none}
+#art svg{display:block;width:100%;height:100%}
+#art.off{filter:grayscale(.8);opacity:.55}
+#params{display:grid;gap:10px 2px}
+.knob{display:flex;flex-direction:column;align-items:center;min-width:0;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
+.knob svg{width:100%;max-width:66px;aspect-ratio:1}
+.knob b{font-size:10px;overflow-wrap:anywhere;line-height:1.2}
+.knob output{font:11px ui-monospace,monospace;color:var(--accent)}
+.knob.locked{opacity:.4;touch-action:auto;cursor:default}
+.knob.unknown svg{opacity:.45}
+#orderList{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+#orderList button{min-width:60px}
+#orderList button.selected{background:var(--c);border-color:var(--c);color:#111;font-weight:800}
+#notice{color:var(--bad);font-size:12px;margin-top:6px}
+#log{height:52vh}
 </style>
 </head>
 <body>
 
 <header>
   <div class="row">
-    <button id="connectBtn" class="primary grow">Connect MG-400</button>
-    <button id="requestBtn" class="grow">Request Current Patch</button>
-  </div>
-  <div class="row" style="margin-top:10px">
-    <span class="dot" id="dot"></span><span id="status">Disconnected</span>
-    <span class="dim grow" id="device" style="text-align:right">No MIDI device</span>
+    <button id="connectBtn" class="primary">Connect MG-400</button>
+    <span class="dot" id="dot"></span>
+    <span class="grow"><span id="status">Disconnected</span><br><span class="dim" id="device">No MIDI device</span></span>
   </div>
 </header>
 
+<nav>
+  <button data-tab="editor" class="on">Editor</button>
+  <button data-tab="chainPage">Chain</button>
+  <button data-tab="monitor">Monitor</button>
+</nav>
+
+<div class="page" id="editor">
 <section>
   <div class="row">
     <button id="prevPatch" aria-label="Previous patch">◀</button>
     <div class="lcd grow"><div id="patchNum">--</div><div id="patchName">NOT SYNCED</div></div>
     <button id="nextPatch" aria-label="Next patch">▶</button>
   </div>
+  <div class="row sync">
+    <button id="requestBtn">Read from pedal</button>
+    <label class="switch">Auto-sync <input id="autoSync" type="checkbox" checked></label>
+  </div>
   <div class="scenes" id="scenes"></div>
   <div id="hint"></div>
+  <div id="notice"></div>
 </section>
+<section><div id="chain"></div></section>
+<section id="panel">
+  <select id="model" aria-label="Model"></select>
+  <div id="plate">
+    <div class="head">
+      <div id="art"></div>
+      <div class="grow"><b id="blockTitle"></b><div class="dim" id="ref"></div></div>
+      <label class="switch"><input id="toggleBtn" type="checkbox" aria-label="Block on or off"></label>
+    </div>
+    <div id="params"></div>
+  </div>
+  <div class="dim" style="margin-top:6px;text-align:center">Drag a knob up or down. Double-tap to reset.</div>
+</section>
+</div>
 
+<div class="page" id="chainPage" hidden>
 <section>
-  <div id="chain"></div>
+  <div id="orderList"></div>
   <div class="row">
     <button id="moveLeft" class="grow">◀ Move left</button>
     <button id="moveRight" class="grow">Move right ▶</button>
   </div>
-  <div class="dim" style="margin-top:6px">Tap to select. Tap again to turn on or off. Block order is shared by all 3 scenes.</div>
+  <div class="dim" style="margin-top:6px">Tap a block, then move it. Order is shared by all 3 scenes.</div>
 </section>
+</div>
 
-<section id="editor">
-  <div class="row" style="margin-bottom:8px">
-    <b class="grow" id="blockTitle"></b>
-    <button id="toggleBtn">On / Off</button>
-  </div>
-  <div id="art"></div>
-  <select id="model" aria-label="Model"></select>
-  <div class="dim" id="ref" style="margin:6px 0"></div>
-  <div id="params"></div>
-</section>
-
+<div class="page" id="monitor" hidden>
 <section>
-  <details id="monitor">
-    <summary>SysEx &amp; MIDI Hex Monitor</summary>
-    <div id="log"></div>
-    <div class="row">
-      <input id="raw" type="text" class="grow" placeholder="F0 43 58 70 ... F7" autocapitalize="characters" autocomplete="off">
-      <button id="sendRaw">Send Raw Hex</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <button id="copyLog" class="grow">Copy Log</button>
-      <button id="clearLog" class="grow">Clear</button>
-    </div>
-  </details>
+  <div id="log"></div>
+  <div class="row">
+    <input id="raw" type="text" class="grow" placeholder="F0 43 58 70 ... F7" autocapitalize="characters" autocomplete="off">
+    <button id="sendRaw">Send Raw Hex</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="copyLog" class="grow">Copy Log</button>
+    <button id="clearLog" class="grow">Clear</button>
+  </div>
 </section>
+</div>
 
 <script>
 "use strict";
@@ -176,6 +220,8 @@ function log(kind, text) {
   const el = document.createElement("div"); el.className = kind; el.textContent = line; box.appendChild(el);
   lines.push(line); if (lines.length > 800) { lines.shift(); box.firstChild.remove(); }
   if (stick) box.scrollTop = box.scrollHeight;
+  if (kind === "err") { $("notice").textContent = text; document.querySelector('[data-tab="monitor"]').classList.add("alert"); }
+  else if (kind === "in") $("notice").textContent = "";
 }
 
 /* ---------- send queue ---------- */
@@ -274,14 +320,14 @@ function invalidate() {            // forget everything we knew about the sound
 }
 async function readPatch() {
   if (!state.output) return log("err", "Connect the pedal first.");
-  if (state.busy) return syncSoon();
+  if (state.busy) { syncSoon(); return; }
   const gen = generation, chunks = [], S = P.sysex;
   state.busy = true; render();
   for (let ch = 0; ch < 3; ch++) {
     const d = await request(S.readEdit(ch), d =>
       isReply(d, S.readReply) && d.length === S.dumpLength && d[S.chunkByte] === ch);
     if (gen !== generation) return;
-    if (!d) { state.busy = false; render(); $("monitor").open = true;
+    if (!d) { state.busy = false; render();
       return log("err", "No patch data from the pedal. Close QuickTone, check the cable and try again."); }
     chunks.push(d);
   }
@@ -293,15 +339,10 @@ async function readPatch() {
   state.synced = !!parsed[0].order; state.busy = false;
   if (!parsed[0].order) log("err", "Block order in the dump was not recognised; reordering stays locked.");
   render(); log("info", `Loaded "${state.name}"`);
-  // Scene priority: what the dump says, then what we already know, then S1.
-  const reported = S.activeScene(chunks[0]);
-  if (reported !== null) { state.scene = reported; render(); }   // no CC79 sent
-  else if (state.scene === null) {
-    log("info", "Active scene not reported. Selecting S1.");
-    setScene(0);
-  }
+  const reported = S.activeScene(chunks[0]);      // never sends CC 79
+  if (reported !== null) { state.scene = reported; render(); }
 }
-function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(readPatch, 600); }
+function syncSoon() { clearTimeout(syncTimer); if (!$("autoSync").checked) return; syncTimer = setTimeout(readPatch, 600); }
 
 /* ---------- actions ---------- */
 const current = () => state.scene === null ? null : state.scenes[state.scene];
@@ -355,8 +396,7 @@ async function move(dir) {
   if (next[0] !== "GATE" && old[0] === "GATE" &&
       !confirm("Moving the noise gate from first place can leave loud noise with high-gain drives. Continue?")) return;
   state.order = next; state.busy = true; render();
-  $("chain").querySelector(".selected")?.scrollIntoView({block:"nearest", inline:"center"});
-  const ack = await request(P.sysex.setOrder(next.map(k => B[k].id)), d => isReply(d, P.sysex.orderAck));
+    const ack = await request(P.sysex.setOrder(next.map(k => B[k].id)), d => isReply(d, P.sysex.orderAck));
   if (gen !== generation) return;
   state.busy = false;
   if (!ack) { log("err", "Pedal did not confirm the new order. Re-reading it."); return readPatch(); }
@@ -390,12 +430,12 @@ function onMidi(e) {
 
 /* ---------- connection ---------- */
 async function connect() {
-  if (!navigator.requestMIDIAccess) { $("monitor").open = true;
+  if (!navigator.requestMIDIAccess) {
     return log("err", "Web MIDI is unavailable. Use Chrome or Edge on Android or a computer."); }
   try {
     state.access = await navigator.requestMIDIAccess({sysex:true});
     state.access.onstatechange = bindPorts; bindPorts();
-  } catch (e) { $("monitor").open = true; log("err", `MIDI permission failed: ${e.message}`); }
+  } catch (e) { log("err", `MIDI permission failed: ${e.message}`); }
 }
 function bindPorts() {
   const pick = m => [...m.values()].find(p => p.state === "connected" && P.deviceMatch.test(p.name));
@@ -501,31 +541,82 @@ function fillModels(slot) {
   }
 }
 
-let rowsKey = "";
-function renderParams(slot, blk) {
-  const modelName = blk && blk.type !== null && slot !== "PL" ? decodeType(slot, blk.type).model?.[0] : "";
-  const list = blk ? paramsOf(slot, blk.type).filter(p => !P.hidden(modelName, p[0])) : [];
-  const key = slot + "|" + list.map(p => p[0] + p[3]).join(",");
-  if (key !== rowsKey) {                    // rebuild only when the set of sliders changes
-    rowsKey = key; $("params").innerHTML = "";
-    for (const p of list) {
-      const row = document.createElement("label"); row.className = "param";
-      row.innerHTML = `<span></span><input type="range" min="0" max="${p[3]}" step="1"><output></output>`;
-      row.children[0].textContent = p[0];
-      const input = row.children[1];
-      input.oninput = () => {
-        if (!editable()) return;
-        const sc = current(), v = +input.value;
-        sc[slot].v[p[1]] = v; row.children[2].textContent = show(p, v); input.style.opacity = 1;
-        sendCC(B[slot].cc + p[1], v, {key:`${slot}:${state.scene}:${p[1]}`});
-      };
-      $("params").append(row);
+const KNOB = `<svg viewBox="0 0 60 60"><path d="M13 47A24 24 0 1 1 47 47" fill="none" stroke="#000a" stroke-width="5" stroke-linecap="round"/>
+<path class="arc" d="M13 47A24 24 0 1 1 47 47" fill="none" stroke="var(--c)" stroke-width="5" pathLength="100"/>
+<circle cx="30" cy="30" r="17" fill="#e9e4d8"/><path class="hand" d="M30 28V15" stroke="#1b1d22" stroke-width="4" stroke-linecap="round"/></svg><b></b><output></output>`;
+
+function defaultOf(slot, p, model) {
+  if (slot === "IR") return DATA.irDefaults[p[1]];
+  if (model?.startsWith("NAM ") && p[0] === "MASTER") return 30;   // NAM captures are loud
+  return p[2];                                                    // null = no known default
+}
+function setKnob(el, p, v) {
+  const f = v === undefined ? 0 : Math.min(1, v / p[3]);
+  el.querySelector(".hand").setAttribute("transform", `rotate(${-135 + f * 270} 30 30)`);
+  el.querySelector(".arc").setAttribute("stroke-dasharray", `${f * 100} 100`);
+  el.querySelector("output").textContent = show(p, v);
+  el.classList.toggle("unknown", v === undefined);
+  el.setAttribute("aria-valuenow", v ?? 0); el.setAttribute("aria-valuetext", show(p, v));
+}
+function makeKnob(slot, p) {
+  const el = document.createElement("div");
+  el.className = "knob"; el.innerHTML = KNOB; el.querySelector("b").textContent = p[0];
+  el.tabIndex = 0; el.setAttribute("role", "slider"); el.setAttribute("aria-label", p[0]);
+  el.setAttribute("aria-valuemin", 0); el.setAttribute("aria-valuemax", p[3]);
+  let drag = null, lastTap = 0;
+  const change = raw => {
+    if (!editable()) return;
+    const sc = current(), v = Math.max(0, Math.min(p[3], Math.round(raw)));
+    if (sc[slot].v[p[1]] === v) return;
+    sc[slot].v[p[1]] = v; setKnob(el, p, v);
+    sendCC(B[slot].cc + p[1], v, {key:`${slot}:${state.scene}:${p[1]}`});  // newest value per minGapMs
+  };
+  el.onpointerdown = e => {
+    if (!editable()) return;
+    el.setPointerCapture(e.pointerId);
+    drag = { y:e.clientY, from:current()[slot].v[p[1]] ?? 0, scene:state.scene, sc:current(), moved:false };
+  };
+  el.onpointermove = e => {
+    if (!drag || drag.scene !== state.scene || drag.sc !== current()) return;
+    const dy = drag.y - e.clientY;
+    if (!drag.moved && Math.abs(dy) < 5) return;                 // ignore finger jitter
+    drag.moved = true; change(drag.from + dy * p[3] / 160);
+  };
+  el.onpointerup = () => {
+    if (drag && !drag.moved) {
+      const now = Date.now();
+      if (now - lastTap < 350) {
+        const type = current()?.[slot].type, model = type == null ? "" : decodeType(slot, type).model?.[0];
+        const d = defaultOf(slot, p, model);
+        if (d != null) change(d);
+        lastTap = 0;
+      } else lastTap = now;
     }
+    drag = null;
+  };
+  el.onpointercancel = () => drag = null;
+  el.onkeydown = e => {
+    const step = {ArrowUp:1, ArrowRight:1, ArrowDown:-1, ArrowLeft:-1}[e.key];
+    if (step && editable()) { e.preventDefault(); change((current()[slot].v[p[1]] ?? 0) + step); }
+  };
+  return el;
+}
+
+let knobKey = "";
+function renderParams(slot, blk) {
+  const modelName = blk.type !== null && slot !== "PL" ? decodeType(slot, blk.type).model?.[0] : "";
+  const list = paramsOf(slot, blk.type).filter(p => !P.hidden(modelName, p[0]));
+  const key = slot + "|" + list.map(p => p[0] + p[3]).join(",");
+  if (key !== knobKey) {                    // rebuild only when the set of knobs changes
+    knobKey = key;
+    $("params").replaceChildren(...list.map(p => makeKnob(slot, p)));
+    const n = list.length, cols = n <= 2 ? Math.max(n, 1) : Math.ceil(n / 2);
+    $("params").style.gridTemplateColumns = `repeat(${cols},minmax(0,1fr))`;
+    $("plate").style.width = Math.max(300, cols * 92 + 24) + "px";
   }
   list.forEach((p, i) => {
-    const [, input, out] = $("params").children[i].children, v = blk.v[p[1]];
-    input.value = v ?? 0; input.disabled = !editable(); input.style.opacity = v === undefined ? .5 : 1;
-    out.textContent = show(p, v);
+    const el = $("params").children[i];
+    setKnob(el, p, blk.v[p[1]]); el.classList.toggle("locked", !editable());
   });
 }
 
@@ -533,17 +624,22 @@ function render() {
   const L = P.letters;
   $("patchNum").textContent = state.slot === null ? "--" : (Math.floor(state.slot / 4) + 1) + L[state.slot % 4];
   $("patchName").textContent = state.busy && !state.synced ? "READING…" : state.name || "NOT SYNCED";
-  [...$("scenes").children].forEach((el, i) => el.classList.toggle("active", i === state.scene));
+  [...$("scenes").children].forEach((el, i) => {
+    el.classList.toggle("active", i === state.scene);
+    el.textContent = "S" + (i+1) + (i === state.scene ? " ✓" : "");
+    el.setAttribute("aria-pressed", i === state.scene);
+  });
   $("hint").textContent = state.synced && state.scene === null
-    ? "Tap S1, S2 or S3 to choose the scene you want to edit." : "";
+    ? "▲ Tap a scene to unlock editing. This switches the pedal to that scene." : "";
   const sc = current() || state.scenes[0];
 
-  state.order.forEach(slot => {
-    const el = $("block-" + slot), blk = sc[slot];
+  state.order.forEach((slot, pos) => {
+    const el = $("block-" + slot), blk = sc[slot], item = $("order-" + slot);
     const t = blk.type === null ? null : decodeType(slot, blk.type);
-    if ($("chain").children[state.order.indexOf(slot)] !== el)
-      $("chain").insertBefore(el, $("chain").children[state.order.indexOf(slot)]);
+    if ($("chain").children[pos] !== el) $("chain").insertBefore(el, $("chain").children[pos]);
+    if ($("orderList").children[pos] !== item) $("orderList").insertBefore(item, $("orderList").children[pos]);
     el.classList.toggle("selected", slot === state.sel);
+    item.classList.toggle("selected", slot === state.sel);
     el.classList.toggle("off", !!t && !t.on);
     paint(el.children[1], slot, t);
     el.children[2].textContent = t?.model?.[0] || B[slot].name;
@@ -551,16 +647,17 @@ function render() {
   });
 
   const slot = state.sel, blk = sc[slot], t = blk.type === null ? null : decodeType(slot, blk.type);
-  $("editor").style.setProperty("--c", B[slot].color);
-  $("blockTitle").textContent = `${B[slot].label} · ${B[slot].name}`;
+  $("panel").style.setProperty("--c", B[slot].color);
+  $("blockTitle").textContent = `${B[slot].label} · ${t?.model?.[0] || B[slot].name}`;
   paint($("art"), slot, t);
   $("art").classList.toggle("off", !!t && !t.on);
   fillModels(slot);
   if (document.activeElement !== $("model") || !editable()) $("model").value = t?.model ? `${t.kind}:${t.num}` : "";
   $("model").disabled = slot === "PL" || !editable();
-  $("ref").textContent = slot === "PL" ? "LEVEL: 0 dB at centre. MIN = heel down (0 is silent), MAX = toe down."
-    : t?.model?.[1] ? `Based on: ${t.model[1]}${t.model[2] ? " (inferred, check by ear)" : ""}` : "";
-  $("toggleBtn").hidden = slot === "PL";
+  $("ref").textContent = slot === "PL" ? "MIN = heel down (0 is silent), MAX = toe down"
+    : t?.model?.[1] ? `Based on: ${t.model[1]}${t.model[2] ? " (inferred)" : ""}` : "";
+  $("toggleBtn").parentElement.hidden = slot === "PL";
+  $("toggleBtn").checked = !!t?.on;
   $("toggleBtn").disabled = !editable() || blk.type === null;
   const i = state.order.indexOf(slot);
   $("moveLeft").disabled = !state.synced || state.busy || i === 0;
@@ -579,14 +676,24 @@ function init() {
     el.innerHTML = `<b>${B[slot].label}</b><i></i><small></small><span></span>`;
     el.onclick = () => { if (state.sel === slot) return toggle(slot); state.sel = slot; render(); };
     $("chain").append(el);
+    const item = document.createElement("button");
+    item.id = "order-" + slot; item.textContent = B[slot].label; item.style.setProperty("--c", B[slot].color);
+    item.onclick = () => { state.sel = slot; render(); };
+    $("orderList").append(item);
   }
+  for (const tab of document.querySelectorAll("nav button")) tab.onclick = () => {
+    for (const other of document.querySelectorAll("nav button")) other.classList.toggle("on", other === tab);
+    for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== tab.dataset.tab;
+    if (tab.dataset.tab === "monitor") { tab.classList.remove("alert"); $("log").scrollTop = $("log").scrollHeight; }
+  };
+  $("autoSync").onchange = () => { if ($("autoSync").checked && state.output) syncSoon(); else clearTimeout(syncTimer); };
   $("connectBtn").onclick = connect;
   $("requestBtn").onclick = () => readPatch();
   $("prevPatch").onclick = () => stepPatch(-1);
   $("nextPatch").onclick = () => stepPatch(1);
   $("moveLeft").onclick = () => move(-1);
   $("moveRight").onclick = () => move(1);
-  $("toggleBtn").onclick = () => toggle(state.sel);
+  $("toggleBtn").onchange = () => { toggle(state.sel); render(); };
   $("model").onchange = () => { if (editable() && $("model").value) applyModel(state.sel, $("model").value); $("model").blur(); render(); };
 
   $("sendRaw").onclick = () => {
