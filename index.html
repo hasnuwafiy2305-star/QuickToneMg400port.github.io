@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1013">
+<title>MG-400 Pocket Tone</title>
+<style>
+:root{--bg:#0e1013;--panel:#171a1f;--panel2:#20242b;--line:#2e333c;--text:#e8eaee;--dim:#8b919c;--accent:#ff8a1f;--ok:#35d07f;--bad:#ff5a5a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.4 system-ui,sans-serif;padding:10px 12px calc(20px + env(safe-area-inset-bottom));max-width:760px;margin:auto}
+button,input{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+button:active{transform:scale(.97)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#14100a;font-weight:700}
+input[type=text],input[type=number]{background:#0a0b0d;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+section,header{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.dim{color:var(--dim);font-size:12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+/* patch and scenes */
+.lcd{background:#07080a;border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:center}
+#patchNum{font:700 30px ui-monospace,monospace;color:var(--accent)}
+#patchName{background:none;border:0;text-align:center;width:100%;color:var(--text);text-transform:uppercase;letter-spacing:.08em}
+.scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.scenes button{min-height:60px;font-size:20px;font-weight:800}
+.scenes button.active{background:var(--accent);border-color:var(--accent);color:#14100a;box-shadow:0 0 16px #ff8a1f66}
+/* signal chain */
+#chain{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.block{flex:0 0 72px;height:86px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-top:4px solid var(--c);padding:4px}
+.block b{font-size:15px}
+.block small{font-size:10px;color:var(--dim)}
+.block.selected{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel2));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
+.block.off{opacity:.45}
+/* editor */
+.param{display:grid;grid-template-columns:70px 1fr 34px 76px;gap:8px;align-items:center;min-height:48px}
+.param input[type=range]{width:100%;accent-color:var(--c,var(--accent));height:32px}
+.param output{font-family:ui-monospace,monospace;text-align:right}
+.learn{min-height:36px;padding:4px 6px;font:11px ui-monospace,monospace}
+.learn.arm{background:var(--accent);color:#14100a}
+/* monitor */
+summary{cursor:pointer;font-weight:700;min-height:32px}
+#log{background:#050607;border:1px solid var(--line);border-radius:8px;height:240px;overflow:auto;padding:8px;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:8px 0}
+#log .out{color:#ffb566}#log .in{color:#6ee7a8}#log .info{color:var(--dim)}#log .err{color:var(--bad)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <button id="connectBtn" class="primary grow">Connect MG-400</button>
+    <button id="requestBtn" class="grow">Request Current Patch</button>
+  </div>
+  <div class="row" style="margin-top:10px">
+    <span class="dot" id="dot"></span><span id="status">Disconnected</span>
+    <span class="dim grow" id="device" style="text-align:right">No MIDI device</span>
+  </div>
+</header>
+
+<section>
+  <div class="row">
+    <button id="prevPatch" aria-label="Previous patch">◀</button>
+    <div class="lcd grow">
+      <div id="patchNum">1A</div>
+      <input id="patchName" type="text" maxlength="16" value="UNNAMED" aria-label="Patch name">
+    </div>
+    <button id="nextPatch" aria-label="Next patch">▶</button>
+  </div>
+  <div class="scenes" id="scenes"></div>
+</section>
+
+<section>
+  <div id="chain"></div>
+  <div class="dim">Tap to select. Tap the selected block again to turn it on or off.</div>
+</section>
+
+<section id="editor">
+  <div class="row">
+    <b class="grow" id="blockTitle"></b>
+    <label class="dim">Model # <input id="model" type="number" min="0" max="63" placeholder="?" style="width:64px"></label>
+    <button id="toggleBtn">On / Off</button>
+  </div>
+  <div id="params" style="margin-top:6px"></div>
+  <div class="dim">"Learn": tap a CC button, then turn that knob on the pedal. The CC it sends is saved.</div>
+</section>
+
+<section>
+  <details id="monitor">
+    <summary>SysEx &amp; MIDI Hex Monitor</summary>
+    <div id="log" aria-live="off"></div>
+    <div class="row">
+      <input id="raw" type="text" class="grow" placeholder="F0 7E 7F 06 01 F7" autocapitalize="characters" autocomplete="off">
+      <button id="sendRaw">Send Raw Hex</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="copyLog" class="grow">Copy Log</button>
+      <button id="clearLog" class="grow">Clear</button>
+      <button id="resetMap" class="grow">Reset CC Map</button>
+    </div>
+  </details>
+</section>
+
+<script>
+"use strict";
+/* =====================================================================
+   NUX_PROTOCOL  —  PASTE YOUR CAPTURED BYTES HERE
+   ---------------------------------------------------------------------
+   A message can be a hex string "B0 4F 01" or an array [0xB0,0x4F,0x01].
+   Placeholders inside a message:
+     CH = CC status byte (0xB0 + channel)   PC = program change status
+     CC = controller number                 VV = value
+   null = not captured yet (nothing is sent).
+
+   Source tags:
+     [COMMUNITY]  from github.com/willianszwy/mg-400 README
+                  (reverse-engineered on firmware V3.0.3; not tested here)
+     [GUESS]      placeholder. Verify with the monitor before relying on it.
+   ===================================================================== */
+const NUX_PROTOCOL = {
+  channel: 0,          // 0 = MIDI channel 1  [GUESS]
+  minGapMs: 40,        // pause between outgoing messages (cautious value)
+  deviceMatch: /MG[\s-]?400|NUX/i,
+
+  // [COMMUNITY] CC79, value 0-2
+  scene: { cc: 79, values: [0, 1, 2], message: "CH CC VV" },
+
+  // [GUESS] Program Change 0-63 = 1A..16D. Capture by changing patch on the pedal.
+  patch: { banks: 16, letters: "ABCD", message: "PC VV" },
+
+  // Sent by "Request Current Patch". [COMMUNITY] says command 0C reads the edit
+  // buffer, but the full request frame is not published there. Paste your
+  // capture of what QuickTone sends, e.g. "F0 43 58 70 0C ... F7".
+  requestPatch: null,
+  // Standard MIDI Identity Request (safe, read-only). Used while requestPatch is null.
+  identityRequest: "F0 7E 7F 06 01 F7",
+
+  // Turn a patch dump into a name. Return a string, or null if not recognised.
+  // [COMMUNITY] names are packed 2 characters per 3 bytes; the bit layout is
+  // not published, so decode it here once you have compared a few dumps.
+  parsePatchName(bytes) { return null; },
+
+  /* BLOCKS
+     typeCC: [COMMUNITY] base CC per block. Value = model number,
+             +64 = bypassed, +32 = the slot's alternate block type.
+     params: [GUESS] CC numbers assume knobs follow the base CC in this order.
+             Fix them here, or use the Learn buttons in the app.
+     toggle: optional {on:"...", off:"..."} to override the model+64 method.
+     message (per param): optional, for SysEx parameters, e.g.
+             "F0 43 58 70 ?? VV F7" with your captured bytes.            */
+  blocks: [
+    { id:"NG",  name:"Noise Gate",   color:"#9aa4b2", typeCC:44, params:["Thresh","Decay"] },
+    { id:"CMP", name:"Compressor",   color:"#f5d547", typeCC:14, params:["Sustain","Level","Attack"] },
+    { id:"EFX", name:"Drive",        color:"#ff8a1f", typeCC:18, params:["Drive","Tone","Level"] },
+    { id:"AMP", name:"Amp Modeler",  color:"#ff4d4d", typeCC:24, params:["Gain","Master","Bass","Mid","Treble"] },
+    { id:"IR",  name:"Cabinet",      color:"#c98a52", typeCC:66, params:["Level","Low Cut","High Cut"] },
+    { id:"EQ",  name:"Equalizer",    color:"#8ddc4a", typeCC:32, params:["Band 1","Band 2","Band 3","Band 4","Band 5"] },
+    { id:"MOD", name:"Modulation",   color:"#b07cff", typeCC:48, params:["Rate","Depth","Mix"] },
+    { id:"DLY", name:"Delay",        color:"#33c6ff", typeCC:54, params:["Time","Feedback","Mix"] },
+    { id:"RVB", name:"Reverb",       color:"#2fe0c0", typeCC:62, params:["Decay","Tone","Mix"] },
+  ],
+  paramRange: { min: 0, max: 100 }   // [GUESS] slider range sent as VV
+};
+
+/* ================= State ================= */
+const $ = id => document.getElementById(id);
+const STORE = "mg400-ccmap-v1";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch {}
+
+const blocks = NUX_PROTOCOL.blocks.map(b => ({
+  ...b, model: null, alt: false, on: null,
+  params: b.params.map((p, i) => {
+    const d = typeof p === "string" ? { name: p } : p;
+    const key = b.id + "." + d.name;
+    return { ...d, key, cc: saved[key] ?? d.cc ?? b.typeCC + i + 1, value: null };
+  })
+}));
+const state = { access:null, input:null, output:null, sel:3, scene:null, patch:0, learn:null };
+
+/* ================= Logging ================= */
+const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+const logLines = [];
+function log(kind, text) {
+  const tag = { out:"TX >", in:"RX <", info:"--", err:"!!" }[kind];
+  const line = `${new Date().toTimeString().slice(0,8)} ${tag} ${text}`;
+  const box = $("log"), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
+  const el = document.createElement("div");
+  el.className = kind; el.textContent = line; box.appendChild(el);
+  logLines.push(line);
+  if (logLines.length > 1000) { logLines.shift(); box.firstChild.remove(); }
+  if (stick) box.scrollTop = box.scrollHeight;
+}
+
+/* ================= Message building and sending ================= */
+function build(template, vars = {}) {
+  const ch = NUX_PROTOCOL.channel & 15;
+  const v = { CH: 0xB0 | ch, PC: 0xC0 | ch, ...vars };
+  const parts = Array.isArray(template) ? template : template.trim().split(/\s+/);
+  return parts.map(t => {
+    if (typeof t === "number") return t;
+    if (t in v) return v[t];
+    if (!/^[0-9a-f]{1,2}$/i.test(t)) throw new Error(`Bad byte "${t}"`);
+    return parseInt(t, 16);
+  });
+}
+
+// Queue with per-control coalescing, so dragging a slider doesn't flood the pedal.
+const queue = new Map();
+let pumping = false, seq = 0;
+function send(bytes, key) {
+  if (!state.output) { log("err", "Not connected. Unsent: " + toHex(bytes)); return false; }
+  queue.set(key || "m" + (seq++), bytes);
+  if (!pumping) pump();
+  return true;
+}
+function pump() {
+  const next = queue.entries().next().value;
+  if (!next || !state.output) { queue.clear(); pumping = false; return; }
+  pumping = true;
+  const [key, bytes] = next;
+  queue.delete(key);
+  try { state.output.send(bytes); log("out", toHex(bytes)); }
+  catch (e) { log("err", `${e.message} (${toHex(bytes)})`); }
+  setTimeout(pump, NUX_PROTOCOL.minGapMs);
+}
+function sendTemplate(template, vars, key) {
+  try { return send(build(template, vars), key); }
+  catch (e) { log("err", e.message); return false; }
+}
+
+/* ================= Actions ================= */
+function setScene(i) {
+  const s = NUX_PROTOCOL.scene;
+  if (sendTemplate(s.message, { CC: s.cc, VV: s.values[i] }, "scene")) showScene(i);
+}
+function showScene(i) {
+  if (state.scene !== i) forgetSound();   // each scene has its own settings
+  state.scene = i; render();
+}
+function forgetSound(keepQueue) {
+  if (!keepQueue) queue.clear();   // drop edits meant for the old sound
+  blocks.forEach(b => { b.model = null; b.on = null; b.alt = false; b.params.forEach(p => p.value = null); });
+}
+
+const patchCount = () => NUX_PROTOCOL.patch.banks * NUX_PROTOCOL.patch.letters.length;
+const patchLabel = n => {
+  const L = NUX_PROTOCOL.patch.letters;
+  return (Math.floor(n / L.length) + 1) + L[n % L.length];
+};
+function showPatch(n) {
+  state.patch = n; state.scene = null; forgetSound();
+  $("patchName").value = "UNNAMED"; render();
+}
+function stepPatch(d) {
+  const n = (state.patch + d + patchCount()) % patchCount();
+  queue.clear();
+  if (!sendTemplate(NUX_PROTOCOL.patch.message, { VV: n }, "patch")) return;
+  state.patch = n; state.scene = null; forgetSound(true);
+  $("patchName").value = "UNNAMED"; render();
+}
+const typeValue = (b, on) => b.model + (b.alt ? 32 : 0) + (on ? 0 : 64);
+function toggleBlock(b) {
+  const on = b.on === false;              // unknown or on -> off; off -> on
+  if (b.toggle) {
+    if (sendTemplate(b.toggle[on ? "on" : "off"], {}, "t" + b.id)) b.on = on;
+  } else if (b.model === null) {
+    log("err", `${b.id}: enter its Model # first (or change it on the pedal). Bypass is sent as model + 64, so a wrong number would change the model.`);
+    $("monitor").open = true;
+  } else if (sendTemplate("CH CC VV", { CC: b.typeCC, VV: typeValue(b, on) }, "t" + b.id)) {
+    b.on = on;
+  }
+  render();
+}
+
+function requestPatch() {
+  if (NUX_PROTOCOL.requestPatch) return sendTemplate(NUX_PROTOCOL.requestPatch);
+  $("monitor").open = true;
+  log("info", "requestPatch is not captured yet. Sending a standard Identity Request to test the link instead.");
+  sendTemplate(NUX_PROTOCOL.identityRequest);
+}
+
+/* ================= Incoming MIDI ================= */
+function onMidi(e) {
+  const d = e.data;
+  if (d[0] === 0xF8 || d[0] === 0xFE) return;       // skip clock / active sensing
+  log("in", toHex(d));
+  const status = d[0] & 0xF0, ch = d[0] & 0x0F;
+  if (d[0] === 0xF0) {
+    const name = NUX_PROTOCOL.parsePatchName(d);
+    if (name) $("patchName").value = name;
+    return;
+  }
+  if (ch !== NUX_PROTOCOL.channel) { log("info", `Pedal is using channel ${ch+1}; set NUX_PROTOCOL.channel = ${ch}`); return; }
+  if (status === 0xC0 && d[1] < patchCount()) return showPatch(d[1]);
+  if (status !== 0xB0) return;
+  const [, cc, val] = d;
+
+  if (state.learn) {
+    const p = state.learn;
+    if (cc === NUX_PROTOCOL.scene.cc || blocks.some(b => b.typeCC === cc)) return;
+    p.cc = cc; p.value = val; saved[p.key] = cc; state.learn = null;
+    try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch {}
+    log("info", `Learned ${p.key} = CC ${cc}`);
+    return render();
+  }
+  if (cc === NUX_PROTOCOL.scene.cc) {
+    const i = NUX_PROTOCOL.scene.values.indexOf(val);
+    if (i >= 0) showScene(i);
+    return;
+  }
+  for (const b of blocks) {
+    if (cc === b.typeCC) { b.on = !(val & 64); b.alt = !!(val & 32); b.model = val & 31; return render(); }
+    const p = b.params.find(p => p.cc === cc);
+    if (p) { p.value = val; return render(); }
+  }
+}
+
+/* ================= Connection ================= */
+async function connect() {
+  if (!navigator.requestMIDIAccess) {
+    $("monitor").open = true;
+    return log("err", "Web MIDI is unavailable. Use Chrome or Edge (Android or desktop). iPhone and iPad browsers do not support it.");
+  }
+  try {
+    state.access = await navigator.requestMIDIAccess({ sysex: true });
+    state.access.onstatechange = bindPorts;
+    bindPorts();
+  } catch (e) {
+    $("monitor").open = true;
+    log("err", `MIDI permission failed: ${e.message}. Open the page over https or localhost and allow MIDI + SysEx.`);
+  }
+}
+function bindPorts() {
+  const pick = ports => [...ports.values()].find(p => p.state === "connected" && NUX_PROTOCOL.deviceMatch.test(p.name));
+  const input = pick(state.access.inputs), output = pick(state.access.outputs);
+  const changed = input?.id !== state.input?.id || output?.id !== state.output?.id;
+  if (state.input && state.input !== input) state.input.onmidimessage = null;
+  state.input = input || null; state.output = output || null;
+  if (input) input.onmidimessage = onMidi;
+  const ok = !!(input && output);
+  $("dot").classList.toggle("on", ok);
+  $("status").textContent = ok ? "Connected" : "Not found";
+  $("device").textContent = output?.name || input?.name || "No MG-400 detected";
+  if (changed) {
+    if (!ok) { queue.clear(); forgetSound(); state.scene = null; render(); }
+    log("info", ok ? `Connected: ${output.name}` : "MG-400 not found. Check the cable (data, not charge-only) and OTG adapter.");
+  }
+}
+
+/* ================= UI ================= */
+function render() {
+  $("patchNum").textContent = patchLabel(state.patch);
+  [...$("scenes").children].forEach((el, i) => el.classList.toggle("active", i === state.scene));
+  blocks.forEach((b, i) => {
+    const el = $("chain").children[i];
+    el.classList.toggle("selected", i === state.sel);
+    el.classList.toggle("off", b.on === false);
+    el.querySelector("span").textContent = b.on === null ? "–" : b.on ? "● ON" : "○ OFF";
+  });
+  const b = blocks[state.sel];
+  $("editor").style.setProperty("--c", b.color);
+  $("blockTitle").textContent = `${b.id} · ${b.name}`;
+  if (document.activeElement !== $("model")) $("model").value = b.model ?? "";
+  [...$("params").children].forEach((row, i) => {
+    const p = b.params[i], [label, range, out, learn] = row.children;
+    row.hidden = !p;
+    if (!p) return;
+    label.textContent = p.name;
+    range.value = p.value ?? NUX_PROTOCOL.paramRange.min;
+    range.style.opacity = p.value === null ? .5 : 1;
+    out.textContent = p.value ?? "–";
+    learn.textContent = state.learn === p ? "turn knob" : p.message ? "SysEx" : "CC " + p.cc;
+    learn.classList.toggle("arm", state.learn === p);
+  });
+}
+
+function initUI() {
+  NUX_PROTOCOL.scene.values.forEach((_, i) => {
+    const el = document.createElement("button");
+    el.textContent = "S" + (i + 1);
+    el.onclick = () => setScene(i);
+    $("scenes").appendChild(el);
+  });
+  blocks.forEach((b, i) => {
+    const el = document.createElement("button");
+    el.className = "block"; el.style.setProperty("--c", b.color);
+    el.innerHTML = `<b>${b.id}</b><small>${b.name}</small><span style="font-size:11px">–</span>`;
+    el.onclick = () => {
+      if (state.sel === i) return toggleBlock(b);
+      state.sel = i; state.learn = null; document.activeElement.blur(); el.focus(); render();
+    };
+    $("chain").appendChild(el);
+  });
+  // Build enough slider rows for the largest block
+  const rows = Math.max(...blocks.map(b => b.params.length));
+  for (let i = 0; i < rows; i++) {
+    const row = document.createElement("div");
+    row.className = "param";
+    row.innerHTML = `<span></span><input type="range" min="${NUX_PROTOCOL.paramRange.min}" max="${NUX_PROTOCOL.paramRange.max}"><output></output><button class="learn"></button>`;
+    const [, range, out, learn] = row.children;
+    range.oninput = () => {
+      const p = blocks[state.sel].params[i];
+      p.value = +range.value; out.textContent = p.value; range.style.opacity = 1;
+      range.setAttribute("aria-label", p.name);
+      sendTemplate(p.message || "CH CC VV", { CC: p.cc, VV: p.value }, p.key);
+    };
+    learn.onclick = () => {
+      const p = blocks[state.sel].params[i];
+      state.learn = state.learn === p ? null : p; render();
+    };
+    $("params").appendChild(row);
+  }
+
+  $("connectBtn").onclick = connect;
+  $("requestBtn").onclick = requestPatch;
+  $("prevPatch").onclick = () => stepPatch(-1);
+  $("nextPatch").onclick = () => stepPatch(1);
+  $("toggleBtn").onclick = () => toggleBlock(blocks[state.sel]);
+  // Entering a model number sends it to the pedal (keeps current on/off state)
+  $("model").onchange = () => {
+    const b = blocks[state.sel], n = parseInt($("model").value, 10);
+    if (!(n >= 0 && n <= 63)) return render();
+    b.model = n & 31; b.alt = !!(n & 32);
+    if (!b.toggle && sendTemplate("CH CC VV", { CC: b.typeCC, VV: typeValue(b, b.on !== false) }, "t" + b.id)) b.on = b.on !== false;
+    render();
+  };
+
+  $("sendRaw").onclick = () => {
+    const clean = $("raw").value.replace(/0x|[\s,:-]/gi, "");
+    if (!clean || clean.length % 2 || /[^0-9a-f]/i.test(clean)) return log("err", "Enter whole hex bytes, e.g. B0 4F 01");
+    const bytes = clean.match(/../g).map(h => parseInt(h, 16));
+    if (bytes[0] < 0x80) return log("err", "The first byte must be a status byte (80-FF).");
+    if (bytes[0] === 0xF0 && bytes.at(-1) !== 0xF7) return log("err", "SysEx must end with F7.");
+    // Command 0B addresses saved preset slots
+    if (toHex(bytes).startsWith("F0 43 58 70 0B") &&
+        !confirm("This command targets a saved preset slot and may overwrite it. Send?")) return;
+    send(bytes);
+  };
+  $("raw").onkeydown = e => { if (e.key === "Enter") $("sendRaw").click(); };
+  $("copyLog").onclick = async () => {
+    const text = logLines.join("\n");
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const t = document.createElement("textarea");
+      t.value = text; document.body.appendChild(t); t.select();
+      const ok = document.execCommand("copy"); t.remove();
+      if (!ok) return log("err", "Copy failed. Select the text manually.");
+    }
+    log("info", "Log copied");
+  };
+  $("clearLog").onclick = () => { logLines.length = 0; $("log").textContent = ""; };
+  $("resetMap").onclick = () => {
+    if (!confirm("Forget all learned CC numbers?")) return;
+    try { localStorage.removeItem(STORE); } catch {}
+    location.reload();
+  };
+  render();
+  log("info", "Ready. Close QuickTone, plug in the pedal, then tap Connect.");
+}
+initUI();
+</script>
+</body>
+</html>
