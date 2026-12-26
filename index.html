@@ -127,7 +127,10 @@ const NUX_PROTOCOL = {
     dumpLength: 219, slotByte: 6, chunkByte: 7, nameAt: 166, valuesFrom: 10,
     typeAt:  {CMP:0,EFX:1,AMP:2,EQ:3,GATE:4,MOD:5,DLY:6,RVB:7,IR:8},
     paramAt: {CMP:15,EFX:20,AMP:27,EQ:36,GATE:49,MOD:54,DLY:61,RVB:70,IR:75,PL:85},
-    orderAt: 92
+    orderAt: 92,
+    // Active scene (0-2) reported by a dump, or null. The byte is not identified yet:
+    // compare dumps taken on S1 and S2, then decode it here.
+    activeScene: chunk => null
   },
   // id = model on/off CC AND the block's id in the order SysEx. cc = first parameter CC.
   blocks: {
@@ -282,6 +285,13 @@ async function readPatch() {
   state.synced = !!parsed[0].order; state.busy = false;
   if (!parsed[0].order) log("err", "Block order in the dump was not recognised; reordering stays locked.");
   render(); log("info", `Loaded "${state.name}"`);
+  // Scene priority: what the dump says, then what we already know, then S1.
+  const reported = S.activeScene(chunks[0]);
+  if (reported !== null) { state.scene = reported; render(); }   // no CC79 sent
+  else if (state.scene === null) {
+    log("info", "Active scene not reported. Selecting S1.");
+    setScene(0);
+  }
 }
 function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(readPatch, 600); }
 
