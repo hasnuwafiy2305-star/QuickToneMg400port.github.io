@@ -9,38 +9,35 @@
 :root{--bg:#0e1013;--panel:#171a1f;--panel2:#20242b;--line:#2e333c;--text:#e8eaee;--dim:#8b919c;--accent:#ff8a1f;--ok:#35d07f;--bad:#ff5a5a}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:14px/1.4 system-ui,sans-serif;padding:10px 12px calc(20px + env(safe-area-inset-bottom));max-width:760px;margin:auto}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 button{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
-button:active{transform:scale(.97)}
+button:disabled,select:disabled,input:disabled{opacity:.4;cursor:default}
 button.primary{background:var(--accent);border-color:var(--accent);color:#14100a;font-weight:700}
-input[type=text],input[type=number]{background:#0a0b0d;border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
+input[type=text],select{background:#0a0b0d;border:1px solid var(--line);border-radius:8px;padding:10px;min-width:0}
+select{width:100%;min-height:44px}
 section,header{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grow{flex:1;min-width:0}
 .dim{color:var(--dim);font-size:12px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--bad)}
 .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-/* patch and scenes */
 .lcd{background:#07080a;border:1px solid var(--line);border-radius:10px;padding:8px 12px;text-align:center}
 #patchNum{font:700 30px ui-monospace,monospace;color:var(--accent)}
-#patchName{background:none;border:0;text-align:center;width:100%;color:var(--text);text-transform:uppercase;letter-spacing:.08em}
+#patchName{letter-spacing:.08em;min-height:20px;overflow-wrap:anywhere}
 .scenes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .scenes button{min-height:60px;font-size:20px;font-weight:800}
 .scenes button.active{background:var(--accent);border-color:var(--accent);color:#14100a;box-shadow:0 0 16px #ff8a1f66}
-/* signal chain */
-#chain{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
-.block{flex:0 0 72px;height:86px;scroll-snap-align:start;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-top:4px solid var(--c);padding:4px}
+#chain{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.block{flex:0 0 76px;height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-top:4px solid var(--c);padding:4px}
 .block b{font-size:15px}
-.block small{font-size:10px;color:var(--dim)}
+.block small{font-size:9px;line-height:1.2;color:var(--dim);max-height:22px;overflow:hidden}
+.block span{font-size:11px}
 .block.selected{border-color:var(--c);background:color-mix(in srgb,var(--c) 28%,var(--panel2));box-shadow:0 0 12px color-mix(in srgb,var(--c) 55%,transparent)}
 .block.off{opacity:.45}
-/* editor */
-.param{display:grid;grid-template-columns:70px 1fr 34px 76px;gap:8px;align-items:center;min-height:48px}
-.param input[type=range]{width:100%;accent-color:var(--c,var(--accent));height:32px}
-.param output{font-family:ui-monospace,monospace;text-align:right}
-.learn{min-height:36px;padding:4px 6px;font:11px ui-monospace,monospace}
-.learn.arm{background:var(--accent);color:#14100a}
-/* monitor */
+.param{display:grid;grid-template-columns:92px 1fr 68px;gap:8px;align-items:center;min-height:46px;overflow-wrap:anywhere}
+.param input{width:100%;accent-color:var(--c,var(--accent));height:32px}
+.param output{font:12px ui-monospace,monospace;text-align:right}
+#hint{color:var(--accent);font-size:12px;margin-top:6px}
 summary{cursor:pointer;font-weight:700;min-height:32px}
 #log{background:#050607;border:1px solid var(--line);border-radius:8px;height:240px;overflow:auto;padding:8px;font:11px/1.6 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;margin:8px 0}
 #log .out{color:#ffb566}#log .in{color:#6ee7a8}#log .info{color:var(--dim)}#log .err{color:var(--bad)}
@@ -62,42 +59,43 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 <section>
   <div class="row">
     <button id="prevPatch" aria-label="Previous patch">◀</button>
-    <div class="lcd grow">
-      <div id="patchNum">1A</div>
-      <input id="patchName" type="text" maxlength="16" value="UNNAMED" aria-label="Patch name">
-    </div>
+    <div class="lcd grow"><div id="patchNum">--</div><div id="patchName">NOT SYNCED</div></div>
     <button id="nextPatch" aria-label="Next patch">▶</button>
   </div>
   <div class="scenes" id="scenes"></div>
+  <div id="hint"></div>
 </section>
 
 <section>
   <div id="chain"></div>
-  <div class="dim">Tap to select. Tap the selected block again to turn it on or off.</div>
+  <div class="row">
+    <button id="moveLeft" class="grow">◀ Move left</button>
+    <button id="moveRight" class="grow">Move right ▶</button>
+  </div>
+  <div class="dim" style="margin-top:6px">Tap to select. Tap again to turn on or off. Block order is shared by all 3 scenes.</div>
 </section>
 
 <section id="editor">
-  <div class="row">
+  <div class="row" style="margin-bottom:8px">
     <b class="grow" id="blockTitle"></b>
-    <label class="dim">Model # <input id="model" type="number" min="0" max="63" placeholder="?" style="width:64px"></label>
     <button id="toggleBtn">On / Off</button>
   </div>
-  <div id="params" style="margin-top:6px"></div>
-  <div class="dim">"Learn": tap a CC button, then turn that knob on the pedal. The CC it sends is saved.</div>
+  <select id="model" aria-label="Model"></select>
+  <div class="dim" id="ref" style="margin:6px 0"></div>
+  <div id="params"></div>
 </section>
 
 <section>
   <details id="monitor">
     <summary>SysEx &amp; MIDI Hex Monitor</summary>
-    <div id="log" aria-live="off"></div>
+    <div id="log"></div>
     <div class="row">
-      <input id="raw" type="text" class="grow" placeholder="F0 7E 7F 06 01 F7" autocapitalize="characters" autocomplete="off">
+      <input id="raw" type="text" class="grow" placeholder="F0 43 58 70 ... F7" autocapitalize="characters" autocomplete="off">
       <button id="sendRaw">Send Raw Hex</button>
     </div>
     <div class="row" style="margin-top:8px">
       <button id="copyLog" class="grow">Copy Log</button>
       <button id="clearLog" class="grow">Clear</button>
-      <button id="resetMap" class="grow">Reset CC Map</button>
     </div>
   </details>
 </section>
@@ -105,113 +103,75 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 <script>
 "use strict";
 /* =====================================================================
-   NUX_PROTOCOL  —  PASTE YOUR CAPTURED BYTES HERE
-   ---------------------------------------------------------------------
-   A message can be a hex string "B0 4F 01" or an array [0xB0,0x4F,0x01].
-   Placeholders inside a message:
-     CH = CC status byte (0xB0 + channel)   PC = program change status
-     CC = controller number                 VV = value
-   null = not captured yet (nothing is sent).
-
-   Source tags:
-     [COMMUNITY]  from github.com/willianszwy/mg-400 README
-                  (reverse-engineered on firmware V3.0.3; not tested here)
-     [GUESS]      placeholder. Verify with the monitor before relying on it.
+   NUX_PROTOCOL — every byte the app sends or parses is defined here.
+   Source: github.com/willianszwy/mg-400 (scripts/mg400.py, data/mg400.json),
+   reverse-engineered on firmware V3.0.3. Not an official NUX specification.
+   If your captures differ, edit the values below.
    ===================================================================== */
 const NUX_PROTOCOL = {
-  channel: 0,          // 0 = MIDI channel 1  [GUESS]
-  minGapMs: 40,        // pause between outgoing messages (cautious value)
-  deviceMatch: /MG[\s-]?400|NUX/i,
-
-  // [COMMUNITY] CC79, value 0-2
-  scene: { cc: 79, values: [0, 1, 2], message: "CH CC VV" },
-
-  // [GUESS] Program Change 0-63 = 1A..16D. Capture by changing patch on the pedal.
-  patch: { banks: 16, letters: "ABCD", message: "PC VV" },
-
-  // Sent by "Request Current Patch". [COMMUNITY] says command 0C reads the edit
-  // buffer, but the full request frame is not published there. Paste your
-  // capture of what QuickTone sends, e.g. "F0 43 58 70 0C ... F7".
-  requestPatch: null,
-  // Standard MIDI Identity Request (safe, read-only). Used while requestPatch is null.
-  identityRequest: "F0 7E 7F 06 01 F7",
-
-  // Turn a patch dump into a name. Return a string, or null if not recognised.
-  // [COMMUNITY] names are packed 2 characters per 3 bytes; the bit layout is
-  // not published, so decode it here once you have compared a few dumps.
-  parsePatchName(bytes) { return null; },
-
-  /* BLOCKS
-     typeCC: [COMMUNITY] base CC per block. Value = model number,
-             +64 = bypassed, +32 = the slot's alternate block type.
-     params: [GUESS] CC numbers assume knobs follow the base CC in this order.
-             Fix them here, or use the Learn buttons in the app.
-     toggle: optional {on:"...", off:"..."} to override the model+64 method.
-     message (per param): optional, for SysEx parameters, e.g.
-             "F0 43 58 70 ?? VV F7" with your captured bytes.            */
-  blocks: [
-    { id:"NG",  name:"Noise Gate",   color:"#9aa4b2", typeCC:44, params:["Thresh","Decay"] },
-    { id:"CMP", name:"Compressor",   color:"#f5d547", typeCC:14, params:["Sustain","Level","Attack"] },
-    { id:"EFX", name:"Drive",        color:"#ff8a1f", typeCC:18, params:["Drive","Tone","Level"] },
-    { id:"AMP", name:"Amp Modeler",  color:"#ff4d4d", typeCC:24, params:["Gain","Master","Bass","Mid","Treble"] },
-    { id:"IR",  name:"Cabinet",      color:"#c98a52", typeCC:66, params:["Level","Low Cut","High Cut"] },
-    { id:"EQ",  name:"Equalizer",    color:"#8ddc4a", typeCC:32, params:["Band 1","Band 2","Band 3","Band 4","Band 5"] },
-    { id:"MOD", name:"Modulation",   color:"#b07cff", typeCC:48, params:["Rate","Depth","Mix"] },
-    { id:"DLY", name:"Delay",        color:"#33c6ff", typeCC:54, params:["Time","Feedback","Mix"] },
-    { id:"RVB", name:"Reverb",       color:"#2fe0c0", typeCC:62, params:["Decay","Tone","Mix"] },
-  ],
-  paramRange: { min: 0, max: 100 }   // [GUESS] slider range sent as VV
+  channel: 0,                       // MIDI channel 1
+  deviceMatch: /MG-?400/i,
+  minGapMs: 40,                     // pause between messages
+  modelGapMs: 400,                  // pedal needs time to load a model's defaults
+  bypassOffset: 64,                 // model CC value + 64 = block off
+  altOffset: 32,                    // model CC value + 32 = slot hosts its alternate type
+  sceneCC: 79,                      // value 0-2
+  banks: 32, letters: "ABCD",       // Program Change 0-127 = 1A..32D
+  sysex: {
+    header:     [0xF0,0x43,0x58,0x70],
+    readEdit:   chunk => [0xF0,0x43,0x58,0x70,0x0C,0x00,0x00,chunk,0,0,0,0,0,0,0xF7],
+    readReply:  [0x0C,0x02],        // bytes 4-5 of the reply
+    setOrder:   ids => [0xF0,0x43,0x58,0x70,0x0D,0x01,...ids,0,0,0xF7],
+    orderAck:   [0x0D,0x02],
+    // layout of each 219-byte dump chunk (one chunk per scene)
+    dumpLength: 219, slotByte: 6, chunkByte: 7, nameAt: 166, valuesFrom: 10,
+    typeAt:  {CMP:0,EFX:1,AMP:2,EQ:3,GATE:4,MOD:5,DLY:6,RVB:7,IR:8},
+    paramAt: {CMP:15,EFX:20,AMP:27,EQ:36,GATE:49,MOD:54,DLY:61,RVB:70,IR:75,PL:85},
+    orderAt: 92
+  },
+  // id = model on/off CC AND the block's id in the order SysEx. cc = first parameter CC.
+  blocks: {
+    GATE:{label:"NG", name:"Noise Gate",  color:"#9aa4b2", id:5,  cc:44, size:4},
+    CMP: {label:"CMP",name:"Compressor",  color:"#f5d547", id:1,  cc:14, size:4,  alt:"EFX"},
+    EFX: {label:"EFX",name:"Drive",       color:"#ff8a1f", id:2,  cc:18, size:6,  alt:"MOD"},
+    AMP: {label:"AMP",name:"Amp Modeler", color:"#ff4d4d", id:3,  cc:24, size:8},
+    IR:  {label:"IR", name:"Cabinet",     color:"#c98a52", id:9,  cc:66, size:8},
+    EQ:  {label:"EQ", name:"Equalizer",   color:"#8ddc4a", id:4,  cc:32, size:12},
+    MOD: {label:"MOD",name:"Modulation",  color:"#b07cff", id:6,  cc:48, size:6,  alt:"EFX"},
+    DLY: {label:"DLY",name:"Delay",       color:"#33c6ff", id:7,  cc:54, size:8},  // never send +32 here
+    RVB: {label:"RVB",name:"Reverb",      color:"#2fe0c0", id:8,  cc:62, size:4,  alt:"DLY"},
+    PL:  {label:"PL", name:"Pedal",       color:"#ff6fb5", id:10, cc:74, size:4}
+  },
+  altSkip: { CMP:["TOUCH WAH"] },   // missing from that slot's alternate list
+  defaultOrder: ["GATE","CMP","EFX","AMP","IR","EQ","MOD","DLY","RVB","PL"]
 };
 
-/* ================= State ================= */
-const $ = id => document.getElementById(id);
-const STORE = "mg400-ccmap-v1";
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem(STORE)) || {}; } catch {}
+/* Model tables, generated from data/mg400.json.
+   model = [name, real gear, inferred?, params]
+   param = [name, index, default, max, scale, choices]                  */
+const DATA = {"models":{"CMP":{"1":["RED COMP","MXR Dyna Comp",1,[["OUTPUT",0,81,100,null,null],["SENSITIVITY",1,20,100,null,null]]],"2":["ROSE COMP","Ross Compressor",0,[["SUSTAIN",0,35,100,null,null],["LEVEL",1,66,100,null,null]]],"3":["STUDIO COMP","generic studio compressor",0,[["THR",0,63,100,null,null],["RATIO",1,63,100,null,null],["GAIN",2,35,100,null,null],["RELEASE",3,34,100,null,null]]]},"EFX":{"1":["DIST+","MXR Distortion+",0,[["OUTPUT",0,90,100,null,null],["DISTORTION",1,50,100,null,null]]],"2":["RC BST","Xotic RC Booster",0,[["GAIN",0,65,100,null,null],["VOL",1,45,100,null,null],["BASS",2,50,100,null,null],["TREBLE",3,50,100,null,null]]],"3":["AC BST","Xotic AC Booster",0,[["GAIN",0,65,100,null,null],["VOL",1,45,100,null,null],["BASS",2,50,100,null,null],["TREBLE",3,50,100,null,null]]],"4":["DIST UNO","Boss DS-1",0,[["LEVEL",0,50,100,null,null],["TONE",1,40,100,null,null],["DRIVE",2,55,100,null,null]]],"5":["T SCREAMER","Ibanez TS808 Tube Screamer",0,[["DRIVE",0,75,100,null,null],["TONE",1,55,100,null,null],["LEVEL",2,55,100,null,null]]],"6":["BLUES DRIVE","Boss BD-2 Blues Driver",0,[["LEVEL",0,50,100,null,null],["TONE",1,55,100,null,null],["GAIN",2,50,100,null,null]]],"7":["MORNING DRIVE","JHS Morning Glory",0,[["LEVEL",0,60,100,null,null],["DRIVE",1,60,100,null,null],["TONE",2,60,100,null,null]]],"8":["MODERN DIST","Pro Co RAT",0,[["DISTORTION",0,65,100,null,null],["FILTER",1,50,100,null,null],["VOLUME",2,60,100,null,null]]],"9":["RED DIST","Keeley Red Dirt",0,[["DRIVE",0,85,100,null,null],["TONE",1,55,100,null,null],["LEVEL",2,45,100,null,null]]],"10":["CRUNCH","JHS Angry Charlie",0,[["VOLUME",0,20,100,null,null],["TONE",1,80,100,null,null],["GAIN",2,50,100,null,null]]],"11":["MUF DIST","Electro-Harmonix Big Muff",0,[["VOLUME",0,40,100,null,null],["TONE",1,39,100,null,null],["SUSTAIN",2,55,100,null,null]]],"12":["KATANA","Keeley Katana clean boost",0,[["BOOST",0,0,100,null,null],["VOLUME",1,31,100,null,null]]],"13":["ST SINGER","NUX Steel Singer Drive (Dumble-style)",0,[["VOLUME",0,33,100,null,null],["GAIN",1,39,100,null,null],["FILTER",2,66,100,null,null]]],"14":["RED FUZZ","Arbiter/Dallas Fuzz Face",0,[["GAIN",0,33,100,null,null],["TONE",1,39,100,null,null],["OUTPUT",2,66,100,null,null]]],"15":["TOUCH WAH","Musitronics Mu-Tron III",0,[["MODE",0,2,3,null,null],["DECAY",1,39,100,null,null],["SENS",2,66,100,null,null],["P4",3,1,100,null,null],["LEVEL",4,50,100,null,null]]],"16":["FULL-OD HP","Fulltone OCD, HP mode",1,[["VOLUME",0,50,100,null,null],["DRIVE",1,50,100,null,null],["TONE",2,50,100,null,null]]],"17":["HORSEMAN OD","NUX Horseman (Klon Centaur style)",0,[["GAIN",0,50,100,null,null],["TREBLE",1,50,100,null,null],["OUTPUT",2,50,100,null,null]]],"18":["NOB PDR","Nobels ODR-1",1,[["DRIVE",0,50,100,null,null],["LEVEL",1,50,100,null,null],["SPECTRUM",2,50,100,null,null]]],"19":["RIV BLUEFLOG","unknown - NUX gives no reference",1,[["LEVEL",0,50,100,null,null],["GAIN",1,50,100,null,null],["TONE",2,50,100,null,null]]],"20":["TURBO OD","Boss OD-2 Turbo Overdrive",1,[["LEVEL",0,50,100,null,null],["TONE",1,50,100,null,null],["DRIVE",2,50,100,null,null]]]},"AMP":{"1":["JAZZ CLEAN","Roland JC-120",0,[["GAIN",0,35,100,null,null],["BRIGHT",1,0,1,null,null],["LEVEL",2,83,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"2":["DELUXE RVB","Fender Deluxe Reverb",0,[["GAIN",0,35,100,null,null],["LEVEL",1,50,100,null,null],["BASS",2,70,100,null,null],["MIDDLE",3,60,100,null,null],["TREB",4,45,100,null,null]]],"3":["BASS MATE","Fender Bassman",0,[["GAIN",0,70,100,null,null],["PRES",1,40,100,null,null],["LEVEL",2,67,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"4":["TWEEDY","Fender Tweed Deluxe",0,[["LEVEL",0,90,100,null,null],["TONE",1,90,100,null,null],["GAIN",2,50,100,null,null]]],"5":["TWIN RVB","Fender Twin Reverb",0,[["GAIN",0,40,100,null,null],["BRIGHT",1,1,1,null,null],["LEVEL",2,90,100,null,null],["BASS",3,55,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"6":["HIWIRE","Hiwatt DR103",0,[["GAIN",0,62,100,null,null],["PRES",1,40,100,null,null],["LEVEL",2,76,100,null,null],["BASS",3,78,100,null,null],["MIDDLE",4,76,100,null,null],["TREB",5,64,100,null,null]]],"7":["CALI CRUNCH","Mesa/Boogie Mark I",0,[["GAIN",0,80,100,null,null],["PRES",1,55,100,null,null],["LEVEL",2,70,100,null,null],["BASS",3,55,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"8":["CLASS A15","Vox AC15",0,[["GAIN",0,84,100,null,null],["CUT",1,58,100,null,null],["LEVEL",2,64,100,null,null],["BASS",3,65,100,null,null],["TREB",4,65,100,null,null]]],"9":["CLASS A30","Vox AC30",0,[["GAIN",0,44,100,null,null],["CUT",1,72,100,null,null],["LEVEL",2,86,100,null,null],["BASS",3,65,100,null,null],["TREB",4,65,100,null,null]]],"10":["PLEXI 100","Marshall JTM45/100",0,[["GAIN",0,85,100,null,null],["PRES",1,39,100,null,null],["LEVEL",2,74,100,null,null],["BASS",3,84,100,null,null],["MIDDLE",4,45,100,null,null],["TREB",5,62,100,null,null]]],"11":["PLEXI 45","Marshall JTM45",0,[["GAIN",0,90,100,null,null],["PRES",1,50,100,null,null],["LEVEL",2,75,100,null,null],["BASS",3,70,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"12":["BRIT 800","Marshall JCM800",0,[["GAIN",0,72,100,null,null],["PRES",1,40,100,null,null],["LEVEL",2,74,100,null,null],["BASS",3,60,100,null,null],["MIDDLE",4,60,100,null,null],["TREB",5,50,100,null,null]]],"13":["1987X 50W","Marshall 1987X",0,[["GAIN",0,68,100,null,null],["PRES",1,50,100,null,null],["LEVEL",2,70,100,null,null],["BASS",3,60,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,80,100,null,null]]],"14":["SLO 100","Soldano SLO-100",0,[["GAIN",0,80,100,null,null],["PRES",1,60,100,null,null],["LEVEL",2,80,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"15":["FIREMAN HBE","Friedman HBE-100",0,[["GAIN",0,72,100,null,null],["PRES",1,35,100,null,null],["LEVEL",2,72,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,61,100,null,null],["TREB",5,46,100,null,null]]],"16":["DUAL RECT","Mesa/Boogie Dual Rectifier",0,[["GAIN",0,70,100,null,null],["PRES",1,50,100,null,null],["LEVEL",2,77,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"17":["DIE VH4","Diezel VH4",0,[["GAIN",0,84,100,null,null],["PRES",1,45,100,null,null],["LEVEL",2,80,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,45,100,null,null],["TREB",5,60,100,null,null]]],"18":["VIB KING","Fender Vibro-King",0,[["GAIN",0,40,100,null,null],["BRIGHT",1,0,1,null,null],["LEVEL",2,90,100,null,null],["BASS",3,40,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"19":["BUDDA","Budda Superdrive",0,[["GAIN",0,69,100,null,null],["CUT",1,37,100,null,null],["LEVEL",2,60,100,null,null],["BASS",3,75,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"20":["MR.Z 38","Dr. Z Maz 38",0,[["GAIN",0,74,100,null,null],["CUT",1,64,100,null,null],["LEVEL",2,67,100,null,null],["BASS",3,94,100,null,null],["MIDDLE",4,64,100,null,null],["TREB",5,60,100,null,null]]],"21":["SUPER RVB","Fender Super-Sonic (not the Super Reverb)",0,[["GAIN",0,60,100,null,null],["BRIGHT",1,0,1,null,null],["LEVEL",2,80,100,null,null],["BASS",3,40,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"22":["BRIT BLUES","Marshall Bluesbreaker",0,[["GAIN",0,65,100,null,null],["PRES",1,50,100,null,null],["LEVEL",2,55,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,80,100,null,null],["TREB",5,50,100,null,null]]],"23":["MATCH D30","Matchless DC-30",0,[["GAIN",0,90,100,null,null],["CUT",1,33,100,null,null],["LEVEL",2,60,100,null,null],["BASS",3,65,100,null,null],["TREB",4,40,100,null,null]]],"24":["BRIT 2000","Marshall JCM2000",0,[["GAIN",0,60,100,null,null],["PRES",1,55,100,null,null],["LEVEL",2,65,100,null,null],["BASS",3,45,100,null,null],["MIDDLE",4,65,100,null,null],["TREB",5,60,100,null,null]]],"25":["UBER HIGAIN","Bogner Uberschall",0,[["GAIN",0,55,100,null,null],["PRES",1,40,100,null,null],["LEVEL",2,72,100,null,null],["BASS",3,65,100,null,null],["MIDDLE",4,40,100,null,null],["TREB",5,55,100,null,null]]],"26":["MLD","NUX Melvin Lee Davis bass preamp (bass)",0,[["GAIN",0,37,100,null,null],["MASTER",1,63,100,null,null],["BASS",2,74,100,null,null],["MID",3,24,100,null,null],["M.FREQ",4,45,100,null,null],["TREB",5,67,100,null,null]]],"27":["STAGEMAN","NUX Stageman AC-50 (acoustic)",0,[["GAIN",0,40,100,null,null],["MASTER",1,19,100,null,null],["BASS",2,85,100,null,null],["MID",3,69,100,null,null],["TREB",4,35,100,null,null]]],"28":["VIVO","Peavey 5150",0,[["GAIN",0,25,100,null,null],["PRES",1,40,100,null,null],["MASTER",2,5,100,null,null],["BASS",3,9,100,null,null],["MIDDLE",4,84,100,null,null],["TREB",5,62,100,null,null]]],"29":["L STAR","Mesa/Boogie Lone Star Special",0,[["GAIN",0,7,100,null,null],["PRES",1,23,100,null,null],["MASTER",2,35,100,null,null],["BASS",3,63,100,null,null],["MIDDLE",4,45,100,null,null],["TREB",5,43,100,null,null]]],"30":["I DELUXE RVB","NUX Deep Image capture of a Fender Deluxe Reverb",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["TREB",2,50,100,null,null],["MASTER",3,50,100,null,null]]],"31":["I CLASS A30","NUX Deep Image capture of a Vox AC30",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["TREB",2,50,100,null,null],["CUT",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"32":["I FIREMAN","NUX Deep Image capture of a Friedman HBE",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["PRES",4,50,100,null,null],["MASTER",5,50,100,null,null]]],"33":["NAM 1","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"34":["NAM 2","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"35":["NAM 3","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"36":["NAM 4","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"37":["NAM 5","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"38":["NAM 6","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"39":["NAM 7","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"40":["NAM 8","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"41":["NAM 9","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]],"42":["NAM 10","your own capture",0,[["GAIN",0,50,100,null,null],["BASS",1,50,100,null,null],["MIDDLE",2,50,100,null,null],["TREB",3,50,100,null,null],["MASTER",4,50,100,null,null]]]},"EQ":{"1":["6-EQ","Boss GE-6",0,[["100HZ",0,50,100,"db15",null],["220HZ",1,50,100,"db15",null],["500HZ",2,50,100,"db15",null],["1.2KHZ",3,50,100,"db15",null],["2.6KHZ",4,50,100,"db15",null],["6.4KHZ",5,50,100,"db15",null]]],"2":["10-EQ","MXR 10-Band Graphic EQ",0,[["VOL",0,54,100,"db12",null],["31HZ",1,43,100,"db12",null],["62HZ",2,53,100,"db12",null],["125HZ",3,54,100,"db12",null],["250HZ",4,39,100,"db12",null],["500HZ",5,52,100,"db12",null],["1KHZ",6,41,100,"db12",null],["2KHZ",7,66,100,"db12",null],["4KHZ",8,47,100,"db12",null],["8KHZ",9,48,100,"db12",null],["16KHZ",10,47,100,"db12",null],["GAIN",11,58,100,"db12",null]]]},"GATE":{"1":["NR","Boss NF-1 Noise Gate",0,[["SENS",0,20,100,null,null],["DECAY",1,50,100,null,null]]]},"MOD":{"1":["CE-1","Boss CE-1 Chorus Ensemble",0,[["INTEN",0,50,100,null,null],["DEPTH",1,50,100,null,null],["RATE",2,20,100,null,null]]],"2":["CLASSIC CHORUS","Boss CE-2",1,[["RATE",0,69,100,null,null],["DEPTH",1,41,100,null,null]]],"3":["ST.CHORUS","MXR M134 Stereo Chorus",0,[["INTEN",0,71,100,null,null],["WIDTH",1,50,100,null,null],["RATE",2,72,100,null,null]]],"4":["VIBRATO","Boss VB-2",0,[["RATE",0,25,100,null,null],["DEPTH",1,50,100,null,null]]],"5":["DETUNE","NUX original detuner",0,[["SHIFT-L",0,20,100,null,null],["MIX",1,72,100,null,null],["SHIFT-R",2,80,100,null,null]]],"6":["FLANGE","Boss BF-3",0,[["DEPTH",0,50,100,null,null],["RATE",1,50,100,null,null],["WIDTH",2,50,100,null,null],["F.BACK",3,50,100,null,null]]],"7":["PH 90","MXR Phase 90",0,[["SPEED",0,68,100,null,null]]],"8":["PHASE 100","MXR Phase 100",0,[["INTEN",0,50,100,null,null],["SPEED",1,30,100,null,null]]],"9":["CHORUS+","TC Electronic SCF (chorus/flanger)",0,[["SPEED",0,58,100,null,null],["WIDTH",1,46,100,null,null],["P3",2,0,100,null,null],["INTEN",3,58,100,null,null]]],"10":["U-VIBE","Dunlop UV-1 Uni-Vibe",0,[["SPEED",0,66,100,null,null],["VOLUME",1,78,100,null,null],["INTEN",2,40,100,null,null],["P4",3,0,100,null,null]]],"11":["TREM","Boss TR-2",0,[["RATE",0,65,100,null,null],["DEPTH",1,18,100,null,null]]],"12":["RTY SPK","Strymon Lex (rotary/Leslie)",0,[["BALANCE",0,32,100,null,null],["SPEED",1,62,100,null,null]]],"13":["HARMONY","DigiTech Harmony Man",0,[["KEY",0,0,100,null,null],["SCALE",1,0,100,null,null],["HARMO",2,0,9,null,null],["BLEND",3,100,100,null,null]]],"14":["SCH-1","Arion SCH-1 Stereo Chorus",0,[["RATE",0,61,100,null,null],["DEPTH",1,30,100,null,null],["TONE",2,50,100,null,null]]]},"DLY":{"1":["ANALOG DELAY","Boss DM-2",0,[["RATE",0,50,100,null,null],["ECHO",1,32,100,null,null],["INTEN",2,36,100,null,null],["SUBDIV",3,5,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"2":["DIGI DELAY","Boss DD-7",0,[["E.LEVEL",0,33,100,null,null],["F.BACK",1,36,100,null,null],["D.TIME",2,68,100,null,null],["SUBDIV",3,5,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"3":["MODULATE","Ibanez DML-10",0,[["TIME",0,48,100,null,null],["LEVEL",1,28,100,null,null],["MOD",2,59,100,null,null],["REPEAT",3,25,100,null,null],["SUBDIV",4,5,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"4":["TAPE ECHO","Roland RE-101 Space Echo",0,[["TIME",0,100,100,null,null],["LEVEL",1,37,100,null,null],["REPEAT",2,49,100,null,null],["SUBDIV",3,5,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"5":["REVERSE","TC Electronic Alter Ego (reverse)",0,[["TIME",0,39,100,null,null],["MIX",1,36,100,null,null],["F.BACK",2,45,100,null,null],["SUBDIV",3,6,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"6":["PAN","Ibanez DPL-10",0,[["TIME",0,47,100,null,null],["REPEAT",1,51,100,null,null],["D.LEVEL",2,44,100,null,null],["SUBDIV",3,6,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]],"7":["PHI DELAY","NUX original (DPhi)",0,[["MIX",0,33,100,null,null],["REPEATS",1,36,100,null,null],["TIME",2,68,100,null,null],["SUBDIV",3,5,6,null,["1/32","1/8T","1/16","1/4T","1/8","1/8D","1/4"]]]]},"RVB":{"1":["ROOM","MXR M300 room",0,[["DECAY",0,71,100,null,null],["TONE",1,69,100,null,null],["LEVEL",2,38,100,null,null]]],"2":["HALL","Lexicon 480L hall",0,[["DECAY",0,77,100,null,null],["PRE.D",1,59,100,null,null],["LIVELINESS",2,85,100,null,null],["LEVEL",3,45,100,null,null]]],"3":["PLATE","EMT 140 plate",0,[["DECAY",0,36,100,null,null],["LEVEL",1,42,100,null,null]]],"4":["SPRING","Boss FRV-1 ('63 Fender spring)",0,[["DECAY",0,35,100,null,null],["LEVEL",1,27,100,null,null]]],"5":["SHIMMER","Neunaber Seraphim shimmer",0,[["MIX",0,46,100,null,null],["DECAY",1,41,100,null,null],["SHIM",2,13,100,null,null]]],"6":["DAMP","Neunaber Wet",0,[["MIX",0,71,100,null,null],["DEPTH",1,69,100,null,null]]]},"IR":{"1":["JAZZ 212","Roland JC-120 2x12",1,[]],"2":["BLACK 112","Fender blackface Deluxe Reverb 1x12",1,[]],"3":["TWEED 410","Fender Bassman 4x10 (closest to a Super Reverb 4x10)",1,[]],"4":["TWEED 112","Fender Tweed Deluxe 1x12",1,[]],"5":["TWIN 212","Fender Twin Reverb 2x12",1,[]],"6":["CUSTOM 412","Hiwatt 4x12 (Fane)",1,[]],"7":["CALI 112","Mesa/Boogie 1x12",1,[]],"8":["BLUE 112","Vox AC15 1x12 Celestion Alnico Blue",1,[]],"9":["BLUE 212","Vox AC30 2x12 Celestion Alnico Blue",1,[]],"10":["GREEN 412","Marshall 4x12 Greenback",1,[]],"11":["G12L 412","Marshall 4x12 Celestion G12 (JTM45 era)",1,[]],"12":["T75 412","Marshall 1960 4x12 G12T-75",1,[]],"13":["V30 412","4x12 Celestion Vintage 30",1,[]],"14":["SLO 412","Soldano 4x12",1,[]],"15":["HBE 412","Friedman 4x12",1,[]],"16":["RECT 412","Mesa/Boogie Rectifier 4x12 (V30)",1,[]],"17":["BOTM 412","Diezel/Bogner-style 4x12",1,[]],"18":["VIBRO 212","Fender Vibro-King 2x12",1,[]],"19":["EVL 112","1x12 Electro-Voice EVM12L",1,[]],"20":["BUTQ 212","Budda 2x12",1,[]],"21":["SUPER 212","Fender Super-Sonic 2x12",1,[]],"22":["BRIT 212","Marshall Bluesbreaker 2x12",1,[]],"23":["DC 212","Matchless DC-30 2x12",1,[]],"24":["G12M 412","Marshall 4x12 Celestion G12M Greenback",1,[]],"25":["UBER 412","Bogner Uberkab 4x12",1,[]],"26":["AGL DB810","Aguilar DB 8x10 (bass)",0,[]],"27":["AMP SV212","Ampeg SVT 2x12 (bass)",0,[]],"28":["AMP SV410","Ampeg SVT 4x10 (bass)",0,[]],"29":["AMP SV810","Ampeg SVT 8x10 (bass)",0,[]],"30":["BASSGUY 410","Fender Bassman 4x10 (bass)",0,[]],"31":["EDEN 410","Eden D410XST (bass)",0,[]],"32":["MKB 410","Markbass 104HF (bass)",0,[]],"33":["TRC 410","Trace Elliot 1048 (bass)",0,[]],"34":["G-HBIRD","Gibson Hummingbird (acoustic body)",0,[]],"35":["G-J15","Gibson J-15 (acoustic body)",0,[]],"36":["M-D45","Martin D-45 (acoustic body)",0,[]]}},"irParams":[["MIC",0,null,3,null,["C414","E906","U87","SM57"]],["MIC_POS",1,null,2,null,["EDGE","MIDDLE","CENTER"]],["LEVEL",2,null,100,"db12",null],["LOW_CUT",3,null,100,"lowcut",null],["HIGH_CUT",4,null,100,"highcut",null]],"plParams":[["LEVEL",0,null,100,"db12",null],["MIN",1,null,100,null,null],["MAX",2,null,100,null,null]],"irDefaults":[0,0,50,0,100],"cab":{"1":[1,34,17,50,0,100],"2":[2,35,17,50,0,100],"3":[3,34,17,50,0,100],"4":[4,34,17,50,0,100],"5":[5,34,17,50,0,100],"6":[6,34,17,50,0,100],"7":[7,34,17,50,0,100],"8":[8,34,17,50,0,100],"9":[9,34,17,50,0,100],"10":[10,34,17,50,0,100],"11":[11,34,17,50,0,100],"12":[12,34,17,50,0,100],"13":[13,35,17,50,0,100],"14":[14,34,17,50,0,100],"15":[15,35,17,50,0,100],"16":[16,34,17,50,0,100],"17":[17,34,17,51,0,100],"18":[18,34,17,54,0,100],"19":[19,34,17,50,0,100],"20":[20,34,17,50,0,100],"21":[21,34,17,50,0,100],"22":[22,34,17,50,0,100],"23":[23,33,17,50,0,100],"24":[24,34,17,50,0,100],"25":[25,34,17,51,0,100],"26":[33,32,16,50,0,100],"27":[36,32,16,54,0,100],"28":[13,34,16,50,0,100],"29":[13,34,16,50,0,100],"30":[2,35,17,50,0,100],"31":[9,34,17,50,0,100],"32":[15,35,17,50,0,100],"33":[65,34,16,50,0,100],"34":[65,34,16,50,0,100],"35":[65,34,16,50,0,100],"36":[65,34,16,50,0,100],"37":[65,34,16,50,0,100],"38":[65,34,16,50,0,100],"39":[65,34,16,50,0,100],"40":[65,34,16,50,0,100],"41":[65,34,16,50,0,100],"42":[65,34,16,50,0,100]}};
 
-const blocks = NUX_PROTOCOL.blocks.map(b => ({
-  ...b, model: null, alt: false, on: null,
-  params: b.params.map((p, i) => {
-    const d = typeof p === "string" ? { name: p } : p;
-    const key = b.id + "." + d.name;
-    return { ...d, key, cc: saved[key] ?? d.cc ?? b.typeCC + i + 1, value: null };
-  })
-}));
-const state = { access:null, input:null, output:null, sel:3, scene:null, patch:0, learn:null };
+const P = NUX_PROTOCOL, B = P.blocks, $ = id => document.getElementById(id);
+const emptyScene = () => Object.fromEntries(Object.keys(B).map(k => [k, {type:null, v:[]}]));
+const state = { access:null, input:null, output:null, sel:"AMP", scene:null, slot:null, name:"",
+  order:[...P.defaultOrder], synced:false, busy:false, scenes:[0,1,2].map(emptyScene) };
 
-/* ================= Logging ================= */
-const toHex = bytes => Array.from(bytes, b => b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
-const logLines = [];
+/* ---------- log ---------- */
+const hex = a => Array.from(a, b => b.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+const lines = [];
 function log(kind, text) {
-  const tag = { out:"TX >", in:"RX <", info:"--", err:"!!" }[kind];
-  const line = `${new Date().toTimeString().slice(0,8)} ${tag} ${text}`;
+  const line = `${new Date().toTimeString().slice(0,8)} ${{out:"TX >",in:"RX <",info:"--",err:"!!"}[kind]} ${text}`;
   const box = $("log"), stick = box.scrollHeight - box.scrollTop - box.clientHeight < 30;
-  const el = document.createElement("div");
-  el.className = kind; el.textContent = line; box.appendChild(el);
-  logLines.push(line);
-  if (logLines.length > 1000) { logLines.shift(); box.firstChild.remove(); }
+  const el = document.createElement("div"); el.className = kind; el.textContent = line; box.appendChild(el);
+  lines.push(line); if (lines.length > 800) { lines.shift(); box.firstChild.remove(); }
   if (stick) box.scrollTop = box.scrollHeight;
 }
 
-/* ================= Message building and sending ================= */
-function build(template, vars = {}) {
-  const ch = NUX_PROTOCOL.channel & 15;
-  const v = { CH: 0xB0 | ch, PC: 0xC0 | ch, ...vars };
-  const parts = Array.isArray(template) ? template : template.trim().split(/\s+/);
-  return parts.map(t => {
-    if (typeof t === "number") return t;
-    if (t in v) return v[t];
-    if (!/^[0-9a-f]{1,2}$/i.test(t)) throw new Error(`Bad byte "${t}"`);
-    return parseInt(t, 16);
-  });
-}
-
-// Queue with per-control coalescing, so dragging a slider doesn't flood the pedal.
-const queue = new Map();
-let pumping = false, seq = 0;
-function send(bytes, key) {
-  if (!state.output) { log("err", "Not connected. Unsent: " + toHex(bytes)); return false; }
-  queue.set(key || "m" + (seq++), bytes);
+/* ---------- send queue ---------- */
+const queue = new Map(); let pumping = false, seq = 0;
+function send(bytes, {key, gap = P.minGapMs} = {}) {
+  if (!state.output) { log("err", "Not connected. Unsent: " + hex(bytes)); return false; }
+  queue.set(key || "#" + seq++, {bytes, gap});   // same key = newest slider value wins
   if (!pumping) pump();
   return true;
 }
@@ -219,121 +179,203 @@ function pump() {
   const next = queue.entries().next().value;
   if (!next || !state.output) { queue.clear(); pumping = false; return; }
   pumping = true;
-  const [key, bytes] = next;
-  queue.delete(key);
-  try { state.output.send(bytes); log("out", toHex(bytes)); }
-  catch (e) { log("err", `${e.message} (${toHex(bytes)})`); }
-  setTimeout(pump, NUX_PROTOCOL.minGapMs);
+  const [key, {bytes, gap}] = next; queue.delete(key);
+  try { state.output.send(bytes); log("out", hex(bytes)); }
+  catch (e) { log("err", `${e.message} (${hex(bytes)})`); }
+  setTimeout(pump, gap);
 }
-function sendTemplate(template, vars, key) {
-  try { return send(build(template, vars), key); }
-  catch (e) { log("err", e.message); return false; }
+const sendCC = (cc, value, opts) => send([0xB0 | P.channel, cc, value], opts);
+
+// Send SysEx and wait for a reply that passes `match`
+const waiters = new Set();
+function request(bytes, match, timeout = 1500) {
+  return new Promise(resolve => {
+    const w = { match, done: d => { clearTimeout(t); waiters.delete(w); resolve(d); } };
+    const t = setTimeout(() => w.done(null), timeout);
+    waiters.add(w);
+    if (!send(bytes)) w.done(null);
+  });
+}
+const isReply = (d, tail) => P.sysex.header.every((b,i) => d[i] === b) && tail.every((b,i) => d[4+i] === b);
+
+/* ---------- models ---------- */
+// Model byte -> {kind, num, on, model}
+function decodeType(slot, byte) {
+  const alt = B[slot].alt, on = !(byte & P.bypassOffset);
+  if (!alt) return { kind:slot, num:byte & 63, on, model:DATA.models[slot]?.[byte & 63] };
+  const kind = byte & P.altOffset ? alt : slot;
+  let num = byte & 31;
+  if (kind !== slot) for (const n of Object.keys(DATA.models[kind]).map(Number))
+    if ((P.altSkip[slot] || []).includes(DATA.models[kind][n][0]) && n <= num) num++;
+  return { kind, num, on, model:DATA.models[kind][num] };
+}
+function encodeType(slot, kind, num, on) {
+  let value = num;
+  if (kind !== slot) value = num + P.altOffset - Object.entries(DATA.models[kind])
+    .filter(([n, m]) => +n < num && (P.altSkip[slot] || []).includes(m[0])).length;
+  return value + (on ? 0 : P.bypassOffset);
+}
+function paramsOf(slot, type) {
+  if (slot === "IR") return DATA.irParams;
+  if (slot === "PL") return DATA.plParams;
+  if (type === null) return [];
+  return (decodeType(slot, type).model?.[3] || []).filter(p => p[1] < B[slot].size);
+}
+function show(p, v) {
+  const [, , , , scale, choices] = p;
+  if (v === undefined) return "–";
+  if (choices) return choices[v] ?? v;
+  const db = x => (x > 0 ? "+" : "") + x.toFixed(1) + " dB";
+  if (scale === "db15") return db(-15 + 0.3*v);
+  if (scale === "db12") return db(-12 + 0.24*v);
+  const hz = scale === "lowcut" ? 20 * 50 ** (v/100) : scale === "highcut" ? 5000 * 4 ** (v/100) : null;
+  return hz === null ? v : hz >= 1000 ? (hz/1000).toFixed(1) + " kHz" : Math.round(hz) + " Hz";
 }
 
-/* ================= Actions ================= */
-function setScene(i) {
-  const s = NUX_PROTOCOL.scene;
-  if (sendTemplate(s.message, { CC: s.cc, VV: s.values[i] }, "scene")) showScene(i);
-}
-function showScene(i) {
-  if (state.scene !== i) forgetSound();   // each scene has its own settings
-  state.scene = i; render();
-}
-function forgetSound(keepQueue) {
-  if (!keepQueue) queue.clear();   // drop edits meant for the old sound
-  blocks.forEach(b => { b.model = null; b.on = null; b.alt = false; b.params.forEach(p => p.value = null); });
-}
-
-const patchCount = () => NUX_PROTOCOL.patch.banks * NUX_PROTOCOL.patch.letters.length;
-const patchLabel = n => {
-  const L = NUX_PROTOCOL.patch.letters;
-  return (Math.floor(n / L.length) + 1) + L[n % L.length];
-};
-function showPatch(n) {
-  state.patch = n; state.scene = null; forgetSound();
-  $("patchName").value = "UNNAMED"; render();
-}
-function stepPatch(d) {
-  const n = (state.patch + d + patchCount()) % patchCount();
-  queue.clear();
-  if (!sendTemplate(NUX_PROTOCOL.patch.message, { VV: n }, "patch")) return;
-  state.patch = n; state.scene = null; forgetSound(true);
-  $("patchName").value = "UNNAMED"; render();
-}
-const typeValue = (b, on) => b.model + (b.alt ? 32 : 0) + (on ? 0 : 64);
-function toggleBlock(b) {
-  const on = b.on === false;              // unknown or on -> off; off -> on
-  if (b.toggle) {
-    if (sendTemplate(b.toggle[on ? "on" : "off"], {}, "t" + b.id)) b.on = on;
-  } else if (b.model === null) {
-    log("err", `${b.id}: enter its Model # first (or change it on the pedal). Bypass is sent as model + 64, so a wrong number would change the model.`);
-    $("monitor").open = true;
-  } else if (sendTemplate("CH CC VV", { CC: b.typeCC, VV: typeValue(b, on) }, "t" + b.id)) {
-    b.on = on;
+/* ---------- reading the pedal ---------- */
+function parseChunk(c) {
+  const S = P.sysex, v = [];
+  for (let t = S.valuesFrom; t < 217; t += 3) v.push(c[t], ((c[t+1] & 1) << 6) | (c[t+2] >> 1));
+  const scene = emptyScene();
+  for (const [slot, blk] of Object.entries(scene)) {
+    if (slot in S.typeAt) blk.type = v[S.typeAt[slot]];
+    blk.v = v.slice(S.paramAt[slot], S.paramAt[slot] + B[slot].size);
   }
+  blkFlags(scene);
+  const ids = v.slice(S.orderAt, S.orderAt + 10);
+  const order = ids.map(id => Object.keys(B).find(k => B[k].id === id));
+  return { scene, order: order.every(Boolean) && new Set(order).size === 10 ? order : null };
+}
+// IR mic and position carry flag bits above the choice
+function blkFlags(scene) { for (const i of [0,1]) if (scene.IR.v[i] !== undefined) scene.IR.v[i] &= 0x0F; }
+function parseName(c) {
+  let s = "";
+  for (let i = P.sysex.nameAt; i < P.sysex.nameAt + 24; i += 3)
+    for (const code of [c[i], (c[i+2] >> 1) | ((c[i+1] & 1) << 6)]) if (code) s += String.fromCharCode(code);
+  return s;
+}
+
+let generation = 0, syncTimer;
+function invalidate() {            // forget everything we knew about the sound
+  generation++; clearTimeout(syncTimer); queue.clear();
+  state.synced = false; state.busy = false; state.scene = null; state.name = "";
+  state.order = [...P.defaultOrder]; state.scenes = [0,1,2].map(emptyScene);
+}
+async function readPatch() {
+  if (!state.output) return log("err", "Connect the pedal first.");
+  if (state.busy) return;
+  const gen = generation, chunks = [], S = P.sysex;
+  state.busy = true; render();
+  for (let ch = 0; ch < 3; ch++) {
+    const d = await request(S.readEdit(ch), d =>
+      isReply(d, S.readReply) && d.length === S.dumpLength && d[S.chunkByte] === ch);
+    if (gen !== generation) return;
+    if (!d) { state.busy = false; render(); $("monitor").open = true;
+      return log("err", "No patch data from the pedal. Close QuickTone, check the cable and try again."); }
+    chunks.push(d);
+  }
+  const parsed = chunks.map(parseChunk);
+  state.scenes = parsed.map(p => p.scene);
+  state.slot = chunks[0][S.slotByte];
+  state.name = parseName(chunks[0]);
+  state.order = parsed[0].order || [...P.defaultOrder];
+  state.synced = !!parsed[0].order; state.busy = false;
+  if (!parsed[0].order) log("err", "Block order in the dump was not recognised; reordering stays locked.");
+  render(); log("info", `Loaded "${state.name}"`);
+}
+function syncSoon() { clearTimeout(syncTimer); syncTimer = setTimeout(readPatch, 600); }
+
+/* ---------- actions ---------- */
+const current = () => state.scene === null ? null : state.scenes[state.scene];
+const editable = () => state.synced && !state.busy && state.scene !== null;
+
+function setScene(i) { if (sendCC(P.sceneCC, i, {gap:P.modelGapMs})) { state.scene = i; render(); } }
+
+function stepPatch(d) {
+  if (!state.output || state.slot === null) return log("err", "Request the current patch first.");
+  const count = P.banks * P.letters.length, n = (state.slot + d + count) % count;
+  invalidate(); state.slot = n;
+  send([0xC0 | P.channel, n]); render(); syncSoon();
+}
+
+function dropQueued(slot) { for (const k of queue.keys()) if (k.startsWith(slot + ":")) queue.delete(k); }
+
+function applyModel(slot, value) {          // update local state the way the pedal does
+  const sc = current(), [kind, num] = value.split(":"), old = sc[slot].type;
+  const on = old === null || !(old & P.bypassOffset), prev = old === null ? null : decodeType(slot, old);
+  if (prev && prev.kind === kind && prev.num === +num) return;
+  const nam = DATA.models[kind][+num][0].startsWith("NAM ");
+  if (nam && !confirm("NAM captures can be far louder than the built-in amps. Turn your volume right down first. MASTER will be set to 30. Continue?")) return;
+  dropQueued(slot);
+  const type = encodeType(slot, kind, +num, on);
+  if (!sendCC(B[slot].id, type, {gap:P.modelGapMs})) return;
+  sc[slot].type = type;
+  if (slot === "IR") sc.IR.v = [...DATA.irDefaults];
+  else { sc[slot].v = []; for (const p of paramsOf(slot, type)) sc[slot].v[p[1]] = p[2]; }
+  if (slot === "AMP") {                     // the pedal also loads the amp's cab
+    const cab = DATA.cab[num];
+    if (cab) { sc.IR.type = cab[0]; sc.IR.v = cab.slice(1); blkFlags(sc); }
+    if (nam) { const m = paramsOf(slot, type).find(p => p[0] === "MASTER");
+      if (m) { sc.AMP.v[m[1]] = 30; sendCC(B.AMP.cc + m[1], 30); } }
+  }
+}
+
+function toggle(slot) {
+  if (!editable() || slot === "PL") return;
+  const blk = current()[slot];
+  if (blk.type === null) return;
+  const value = blk.type ^ P.bypassOffset;
+  if (sendCC(B[slot].id, value)) blk.type = value;
   render();
 }
 
-function requestPatch() {
-  if (NUX_PROTOCOL.requestPatch) return sendTemplate(NUX_PROTOCOL.requestPatch);
-  $("monitor").open = true;
-  log("info", "requestPatch is not captured yet. Sending a standard Identity Request to test the link instead.");
-  sendTemplate(NUX_PROTOCOL.identityRequest);
+async function move(dir) {
+  const i = state.order.indexOf(state.sel), j = i + dir;
+  if (!state.synced || state.busy || j < 0 || j >= state.order.length) return;
+  const old = [...state.order], next = [...old], gen = generation;
+  [next[i], next[j]] = [next[j], next[i]];
+  if (next[0] !== "GATE" && old[0] === "GATE" &&
+      !confirm("Moving the noise gate from first place can leave loud noise with high-gain drives. Continue?")) return;
+  state.order = next; state.busy = true; render();
+  $("chain").querySelector(".selected")?.scrollIntoView({block:"nearest", inline:"center"});
+  const ack = await request(P.sysex.setOrder(next.map(k => B[k].id)), d => isReply(d, P.sysex.orderAck));
+  if (gen !== generation) return;
+  state.busy = false;
+  if (!ack) { log("err", "Pedal did not confirm the new order. Re-reading it."); return readPatch(); }
+  render();
 }
 
-/* ================= Incoming MIDI ================= */
+/* ---------- incoming ---------- */
 function onMidi(e) {
   const d = e.data;
-  if (d[0] === 0xF8 || d[0] === 0xFE) return;       // skip clock / active sensing
-  log("in", toHex(d));
-  const status = d[0] & 0xF0, ch = d[0] & 0x0F;
-  if (d[0] === 0xF0) {
-    const name = NUX_PROTOCOL.parsePatchName(d);
-    if (name) $("patchName").value = name;
-    return;
-  }
-  if (ch !== NUX_PROTOCOL.channel) { log("info", `Pedal is using channel ${ch+1}; set NUX_PROTOCOL.channel = ${ch}`); return; }
-  if (status === 0xC0 && d[1] < patchCount()) return showPatch(d[1]);
+  if (d[0] === 0xF8 || d[0] === 0xFE) return;
+  log("in", hex(d));
+  if (d[0] === 0xF0) { for (const w of [...waiters]) if (w.match(d)) w.done(d); return; }
+  if ((d[0] & 15) !== P.channel) return;
+  const status = d[0] & 0xF0;
+  if (status === 0xC0) { invalidate(); state.slot = d[1]; render(); return syncSoon(); }
   if (status !== 0xB0) return;
   const [, cc, val] = d;
-
-  if (state.learn) {
-    const p = state.learn;
-    if (cc === NUX_PROTOCOL.scene.cc || blocks.some(b => b.typeCC === cc)) return;
-    p.cc = cc; p.value = val; saved[p.key] = cc; state.learn = null;
-    try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch {}
-    log("info", `Learned ${p.key} = CC ${cc}`);
-    return render();
-  }
-  if (cc === NUX_PROTOCOL.scene.cc) {
-    const i = NUX_PROTOCOL.scene.values.indexOf(val);
-    if (i >= 0) showScene(i);
-    return;
-  }
-  for (const b of blocks) {
-    if (cc === b.typeCC) { b.on = !(val & 64); b.alt = !!(val & 32); b.model = val & 31; return render(); }
-    const p = b.params.find(p => p.cc === cc);
-    if (p) { p.value = val; return render(); }
+  if (cc === P.sceneCC && val < 3) { state.scene = val; return render(); }
+  const sc = current();
+  if (!sc) return;
+  for (const [slot, b] of Object.entries(B)) {
+    if (cc === b.id && slot !== "PL") { sc[slot].type = val; return render(); }
+    if (cc >= b.cc && cc < b.cc + b.size) { sc[slot].v[cc - b.cc] = val; return render(); }
   }
 }
 
-/* ================= Connection ================= */
+/* ---------- connection ---------- */
 async function connect() {
-  if (!navigator.requestMIDIAccess) {
-    $("monitor").open = true;
-    return log("err", "Web MIDI is unavailable. Use Chrome or Edge (Android or desktop). iPhone and iPad browsers do not support it.");
-  }
+  if (!navigator.requestMIDIAccess) { $("monitor").open = true;
+    return log("err", "Web MIDI is unavailable. Use Chrome or Edge on Android or a computer."); }
   try {
-    state.access = await navigator.requestMIDIAccess({ sysex: true });
-    state.access.onstatechange = bindPorts;
-    bindPorts();
-  } catch (e) {
-    $("monitor").open = true;
-    log("err", `MIDI permission failed: ${e.message}. Open the page over https or localhost and allow MIDI + SysEx.`);
-  }
+    state.access = await navigator.requestMIDIAccess({sysex:true});
+    state.access.onstatechange = bindPorts; bindPorts();
+  } catch (e) { $("monitor").open = true; log("err", `MIDI permission failed: ${e.message}`); }
 }
 function bindPorts() {
-  const pick = ports => [...ports.values()].find(p => p.state === "connected" && NUX_PROTOCOL.deviceMatch.test(p.name));
+  const pick = m => [...m.values()].find(p => p.state === "connected" && P.deviceMatch.test(p.name));
   const input = pick(state.access.inputs), output = pick(state.access.outputs);
   const changed = input?.id !== state.input?.id || output?.id !== state.output?.id;
   if (state.input && state.input !== input) state.input.onmidimessage = null;
@@ -342,90 +384,116 @@ function bindPorts() {
   const ok = !!(input && output);
   $("dot").classList.toggle("on", ok);
   $("status").textContent = ok ? "Connected" : "Not found";
-  $("device").textContent = output?.name || input?.name || "No MG-400 detected";
+  $("device").textContent = output?.name || "No MG-400 detected";
   if (changed) {
-    if (!ok) { queue.clear(); forgetSound(); state.scene = null; render(); }
-    log("info", ok ? `Connected: ${output.name}` : "MG-400 not found. Check the cable (data, not charge-only) and OTG adapter.");
+    invalidate(); state.slot = null; render();
+    log("info", ok ? `Connected: ${output.name}` : "MG-400 not found. Check the cable and adapter.");
+    if (ok) syncSoon();
   }
 }
 
-/* ================= UI ================= */
+/* ---------- UI ---------- */
+function fillModels(slot) {
+  const sel = $("model");
+  if (sel.dataset.slot === slot) return;
+  sel.dataset.slot = slot; sel.innerHTML = "";
+  sel.add(new Option(slot === "PL" ? "Built-in expression pedal" : "Model unknown", ""));
+  for (const kind of [slot, B[slot].alt]) {
+    if (!kind || !DATA.models[kind]) continue;
+    const group = document.createElement("optgroup");
+    group.label = kind === slot ? `${B[slot].name} models` : `Alternate: ${B[kind].name} models`;
+    for (const [num, m] of Object.entries(DATA.models[kind])) {
+      if (kind !== slot && (P.altSkip[slot] || []).includes(m[0])) continue;
+      if (m[3].some(p => p[1] >= B[slot].size)) continue;       // does not fit this slot
+      group.append(new Option(m[1] ? `${m[0]} — ${m[1]}${m[2] ? " (inferred)" : ""}` : m[0], `${kind}:${num}`));
+    }
+    sel.append(group);
+  }
+}
+
+let rowsKey = "";
+function renderParams(slot, blk) {
+  const list = blk ? paramsOf(slot, blk.type) : [];
+  const key = slot + "|" + list.map(p => p[0] + p[3]).join(",");
+  if (key !== rowsKey) {                    // rebuild only when the set of sliders changes
+    rowsKey = key; $("params").innerHTML = "";
+    for (const p of list) {
+      const row = document.createElement("label"); row.className = "param";
+      row.innerHTML = `<span></span><input type="range" min="0" max="${p[3]}" step="1"><output></output>`;
+      row.children[0].textContent = p[0];
+      const input = row.children[1];
+      input.oninput = () => {
+        if (!editable()) return;
+        const sc = current(), v = +input.value;
+        sc[slot].v[p[1]] = v; row.children[2].textContent = show(p, v); input.style.opacity = 1;
+        sendCC(B[slot].cc + p[1], v, {key:`${slot}:${state.scene}:${p[1]}`});
+      };
+      $("params").append(row);
+    }
+  }
+  list.forEach((p, i) => {
+    const [, input, out] = $("params").children[i].children, v = blk.v[p[1]];
+    input.value = v ?? 0; input.disabled = !editable(); input.style.opacity = v === undefined ? .5 : 1;
+    out.textContent = show(p, v);
+  });
+}
+
 function render() {
-  $("patchNum").textContent = patchLabel(state.patch);
+  const L = P.letters;
+  $("patchNum").textContent = state.slot === null ? "--" : (Math.floor(state.slot / 4) + 1) + L[state.slot % 4];
+  $("patchName").textContent = state.busy && !state.synced ? "READING…" : state.name || "NOT SYNCED";
   [...$("scenes").children].forEach((el, i) => el.classList.toggle("active", i === state.scene));
-  blocks.forEach((b, i) => {
-    const el = $("chain").children[i];
-    el.classList.toggle("selected", i === state.sel);
-    el.classList.toggle("off", b.on === false);
-    el.querySelector("span").textContent = b.on === null ? "–" : b.on ? "● ON" : "○ OFF";
+  $("hint").textContent = state.synced && state.scene === null
+    ? "Tap S1, S2 or S3 to choose the scene you want to edit." : "";
+  const sc = current() || state.scenes[0];
+
+  state.order.forEach(slot => {
+    const el = $("block-" + slot), blk = sc[slot];
+    const t = blk.type === null ? null : decodeType(slot, blk.type);
+    if ($("chain").children[state.order.indexOf(slot)] !== el)
+      $("chain").insertBefore(el, $("chain").children[state.order.indexOf(slot)]);
+    el.classList.toggle("selected", slot === state.sel);
+    el.classList.toggle("off", !!t && !t.on);
+    el.children[1].textContent = t?.model?.[0] || B[slot].name;
+    el.children[2].textContent = slot === "PL" ? "VOL" : !t ? "–" : t.on ? "● ON" : "○ OFF";
   });
-  const b = blocks[state.sel];
-  $("editor").style.setProperty("--c", b.color);
-  $("blockTitle").textContent = `${b.id} · ${b.name}`;
-  if (document.activeElement !== $("model")) $("model").value = b.model ?? "";
-  [...$("params").children].forEach((row, i) => {
-    const p = b.params[i], [label, range, out, learn] = row.children;
-    row.hidden = !p;
-    if (!p) return;
-    label.textContent = p.name;
-    range.value = p.value ?? NUX_PROTOCOL.paramRange.min;
-    range.style.opacity = p.value === null ? .5 : 1;
-    out.textContent = p.value ?? "–";
-    learn.textContent = state.learn === p ? "turn knob" : p.message ? "SysEx" : "CC " + p.cc;
-    learn.classList.toggle("arm", state.learn === p);
-  });
+
+  const slot = state.sel, blk = sc[slot], t = blk.type === null ? null : decodeType(slot, blk.type);
+  $("editor").style.setProperty("--c", B[slot].color);
+  $("blockTitle").textContent = `${B[slot].label} · ${B[slot].name}`;
+  fillModels(slot);
+  if (document.activeElement !== $("model") || !editable()) $("model").value = t?.model ? `${t.kind}:${t.num}` : "";
+  $("model").disabled = slot === "PL" || !editable();
+  $("ref").textContent = slot === "PL" ? "LEVEL: 0 dB at centre. MIN = heel down (0 is silent), MAX = toe down."
+    : t?.model?.[1] ? `Based on: ${t.model[1]}${t.model[2] ? " (inferred, check by ear)" : ""}` : "";
+  $("toggleBtn").hidden = slot === "PL";
+  $("toggleBtn").disabled = !editable() || blk.type === null;
+  const i = state.order.indexOf(slot);
+  $("moveLeft").disabled = !state.synced || state.busy || i === 0;
+  $("moveRight").disabled = !state.synced || state.busy || i === 9;
+  renderParams(slot, blk);
 }
 
-function initUI() {
-  NUX_PROTOCOL.scene.values.forEach((_, i) => {
-    const el = document.createElement("button");
-    el.textContent = "S" + (i + 1);
-    el.onclick = () => setScene(i);
-    $("scenes").appendChild(el);
+function init() {
+  [0,1,2].forEach(i => {
+    const el = document.createElement("button"); el.textContent = "S" + (i+1);
+    el.onclick = () => setScene(i); $("scenes").append(el);
   });
-  blocks.forEach((b, i) => {
+  for (const slot of P.defaultOrder) {
     const el = document.createElement("button");
-    el.className = "block"; el.style.setProperty("--c", b.color);
-    el.innerHTML = `<b>${b.id}</b><small>${b.name}</small><span style="font-size:11px">–</span>`;
-    el.onclick = () => {
-      if (state.sel === i) return toggleBlock(b);
-      state.sel = i; state.learn = null; document.activeElement.blur(); el.focus(); render();
-    };
-    $("chain").appendChild(el);
-  });
-  // Build enough slider rows for the largest block
-  const rows = Math.max(...blocks.map(b => b.params.length));
-  for (let i = 0; i < rows; i++) {
-    const row = document.createElement("div");
-    row.className = "param";
-    row.innerHTML = `<span></span><input type="range" min="${NUX_PROTOCOL.paramRange.min}" max="${NUX_PROTOCOL.paramRange.max}"><output></output><button class="learn"></button>`;
-    const [, range, out, learn] = row.children;
-    range.oninput = () => {
-      const p = blocks[state.sel].params[i];
-      p.value = +range.value; out.textContent = p.value; range.style.opacity = 1;
-      range.setAttribute("aria-label", p.name);
-      sendTemplate(p.message || "CH CC VV", { CC: p.cc, VV: p.value }, p.key);
-    };
-    learn.onclick = () => {
-      const p = blocks[state.sel].params[i];
-      state.learn = state.learn === p ? null : p; render();
-    };
-    $("params").appendChild(row);
+    el.className = "block"; el.id = "block-" + slot; el.style.setProperty("--c", B[slot].color);
+    el.innerHTML = `<b>${B[slot].label}</b><small></small><span></span>`;
+    el.onclick = () => { if (state.sel === slot) return toggle(slot); state.sel = slot; render(); };
+    $("chain").append(el);
   }
-
   $("connectBtn").onclick = connect;
-  $("requestBtn").onclick = requestPatch;
+  $("requestBtn").onclick = () => readPatch();
   $("prevPatch").onclick = () => stepPatch(-1);
   $("nextPatch").onclick = () => stepPatch(1);
-  $("toggleBtn").onclick = () => toggleBlock(blocks[state.sel]);
-  // Entering a model number sends it to the pedal (keeps current on/off state)
-  $("model").onchange = () => {
-    const b = blocks[state.sel], n = parseInt($("model").value, 10);
-    if (!(n >= 0 && n <= 63)) return render();
-    b.model = n & 31; b.alt = !!(n & 32);
-    if (!b.toggle && sendTemplate("CH CC VV", { CC: b.typeCC, VV: typeValue(b, b.on !== false) }, "t" + b.id)) b.on = b.on !== false;
-    render();
-  };
+  $("moveLeft").onclick = () => move(-1);
+  $("moveRight").onclick = () => move(1);
+  $("toggleBtn").onclick = () => toggle(state.sel);
+  $("model").onchange = () => { if (editable() && $("model").value) applyModel(state.sel, $("model").value); $("model").blur(); render(); };
 
   $("sendRaw").onclick = () => {
     const clean = $("raw").value.replace(/0x|[\s,:-]/gi, "");
@@ -433,33 +501,18 @@ function initUI() {
     const bytes = clean.match(/../g).map(h => parseInt(h, 16));
     if (bytes[0] < 0x80) return log("err", "The first byte must be a status byte (80-FF).");
     if (bytes[0] === 0xF0 && bytes.at(-1) !== 0xF7) return log("err", "SysEx must end with F7.");
-    // Command 0B addresses saved preset slots
-    if (toHex(bytes).startsWith("F0 43 58 70 0B") &&
-        !confirm("This command targets a saved preset slot and may overwrite it. Send?")) return;
+    if (hex(bytes).startsWith("F0 43 58 70 0B 01") && !confirm("This overwrites a saved preset slot. Send?")) return;
     send(bytes);
   };
-  $("raw").onkeydown = e => { if (e.key === "Enter") $("sendRaw").click(); };
   $("copyLog").onclick = async () => {
-    const text = logLines.join("\n");
-    try { await navigator.clipboard.writeText(text); }
-    catch {
-      const t = document.createElement("textarea");
-      t.value = text; document.body.appendChild(t); t.select();
-      const ok = document.execCommand("copy"); t.remove();
-      if (!ok) return log("err", "Copy failed. Select the text manually.");
-    }
-    log("info", "Log copied");
+    try { await navigator.clipboard.writeText(lines.join("\n")); log("info", "Log copied"); }
+    catch { log("err", "Copy blocked. Long-press the log to select it."); }
   };
-  $("clearLog").onclick = () => { logLines.length = 0; $("log").textContent = ""; };
-  $("resetMap").onclick = () => {
-    if (!confirm("Forget all learned CC numbers?")) return;
-    try { localStorage.removeItem(STORE); } catch {}
-    location.reload();
-  };
+  $("clearLog").onclick = () => { lines.length = 0; $("log").textContent = ""; };
   render();
   log("info", "Ready. Close QuickTone, plug in the pedal, then tap Connect.");
 }
-initUI();
+init();
 </script>
 </body>
 </html>
